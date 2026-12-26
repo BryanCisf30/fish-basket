@@ -1,5 +1,5 @@
 --!strict
--- Fish Basket (Fischkorb) 1.6.1 by Patasnijak - a Luau mod for VISE 0.7.1+, GTA VI 1.0.2.1
+-- Fish Basket (Fischkorb) 1.6.2 by Patasnijak - a Luau mod for VISE 0.7.1+, GTA VI 1.0.2.1
 -- Keep the fish you catch, grill and eat them, or sell them at fish buyers.
 --
 -- How it works in game:
@@ -110,7 +110,9 @@ local TURN_BUTTON = "auto"
 -- Swim away and the fish is dragged along on the rope.
 local SPEAR = {
 	auto = false,  -- true = without a button, after "wait" seconds
-	rope = 12.0,   -- length of the rope in metres (0 = none: swim up to the fish)
+	rope = 12.0,   -- length of the rope in metres (0 = never a rope, and no question)
+	ask = true,    -- each time the diving gear goes on: Cross = with rope, Circle = without (false = always with)
+	ask_keys = { yes = "Y", no = "N" }, -- the same on the keyboard (E and Q do something else on deck)
 	shot = 25.0,   -- a hit this far away still counts (the rope then pulls the fish closer)
 	loose = { pad = "CIRCLE", key = "Q" }, -- let the fish go
 	range = 3.0,   -- metres for any other dead fish
@@ -124,7 +126,8 @@ local SPEAR = {
 	gun = 0x9C7767FE, -- Arras Bullhead
 	-- (no settings from here on: the mod fills these in)
 	lines = {} :: { any }, lines_at = -1.0, second = nil :: any, to_screen = nil :: any, hidden = nil :: any, on_boat = nil :: any, below = nil :: any,
-	deck_told = nil :: any, hit_point = nil :: any, found_one = nil :: any, not_lost = nil :: any, shot_line = nil :: any, brief = nil :: any, marks = {} :: { any }, marks_at = -1.0, drawn = false, is_boat = nil :: any, indoors = nil :: any, boat_of = nil :: any, deck = nil :: any, into_boat = nil :: any, decks = {} :: { [string]: any }, -- (set by the mod)
+	no_rope = false, gear = nil :: any, asked = nil :: number?, ask_end = -9.0, gear_at = 0.0, choose = nil :: any,
+	deck_told = nil :: any, hit_point = nil :: any, found_one = nil :: any, not_lost = nil :: any, shot_line = nil :: any, hit_entity = nil :: any, brief = nil :: any, marks = {} :: { any }, marks_at = -1.0, tick_ms = 0.0, stopped = nil :: any, drawn = false, is_boat = nil :: any, indoors = nil :: any, boat_of = nil :: any, deck = nil :: any, into_boat = nil :: any, decks = {} :: { [string]: any }, -- (set by the mod)
 }
 local BASKET_SIZE = 6           -- how many fish fit in the basket (Jason has it on him; first stop for every catch)
 local DELETE_KEPT_FISH = true   -- remove the kept fish from your hand (COOLER = false)
@@ -473,6 +476,10 @@ local STRINGS: { [string]: { en: string, de: string } } = {
 	cooler_unload_prompt = { en = "TAKE OUT COOLER", de = "KÜHLBOX HERAUSNEHMEN" },
 	spear_mark = { en = "Spear", de = "Pfeil" }, -- where a lost one lies
 	loose_label = { en = "Let go", de = "Loslassen" }, -- the second button there
+	rope_yes = { en = "With rope", de = "Mit Seil" }, -- the two buttons after putting on the diving gear
+	rope_no = { en = "Without rope", de = "Ohne Seil" },
+	rope_ask = { en = "Harpoon", de = "Harpune" },
+	rope_ask_text = { en = "Cross / A (Y): with rope. Circle / B (N): without rope.", de = "Kreuz / A (Y): mit Seil. Kreis / B (N): ohne Seil." },
 	spear_label = { en = "Take fish", de = "Fisch einholen" }, -- beside the button over a speared fish
 	turn_label = { en = "Turn over", de = "Wenden" }, -- beside the button over the grill
 	turn_line = { en = "Cross (or E): turn the fish over", de = "X (oder E): Fisch wenden" },
@@ -517,11 +524,11 @@ local function rarity_name(r: number): string
 	return if current_lang == "de" then entry.name else entry.en
 end
 
-local VERSION = "1.6.1"
+local VERSION = "1.6.2"
 local SAVE_NAME = "Fischkorb"
 local STORAGE_KEY = "fischkorb"
 local STORAGE_SHOPS = "fischkorb_spots"
-local WALLET = 0x96F2DE61 -- PATHSET_PLAYER_CURRENCY
+local WALLET = 0x96F2DE61
 local FISHING_ROD = 0xCCCA787D
 local NO_HANDLE = string.rep("\0", 16)
 
@@ -535,6 +542,11 @@ end
 type Fish = { key: string, grams: number, cooked: boolean? }
 local basket: { Fish } = {}
 local earned = 0
+
+-- true in the pause menu: the ticks stop there, but VISE goes on drawing
+SPEAR.stopped = function(): boolean
+	return vise.perf.now_ms() - SPEAR.tick_ms > 250
+end
 
 local function log(msg: string)
 	vise.log("fish_basket: " .. msg)
@@ -749,31 +761,34 @@ type Shown = { e: string, slot: number, lay_at: number?, born: number, dead: boo
 type CoolerBox = {
 	x: number, y: number, z: number, h: number, fish: { Fish },
 	box: string?, asked: boolean, wait: number, prompt: any, shown: { Shown }, next_slot: number,
-	release: boolean, -- end the catch screen as soon as the box is there
-	grounded: number, -- tries left to set the box on the ground
+	release: boolean,
+	grounded: number,
 	mode: string, -- "ground", "taking", "carried" or "car"
 	held: string?, -- the game's box in his hands that the cooler rides on
 	take_from: string?, -- "ground" or "car": where it is being taken from
-	take_t: number?, -- when the taking began
-	car: string?, -- the car it is in
-	spot: { x: number, y: number, z: number, lid: boolean, rear: number, boat: boolean?, floor: boolean? }?, -- where in that car (car space)
-	car_wait: number, -- after loading a save: seconds spent looking for the car
+	take_t: number?,
+	car: string?,
+	spot: { x: number, y: number, z: number, lid: boolean, rear: number, boat: boolean?, floor: boolean? }?,
+	car_wait: number,
 	car_model: string?, -- the car's model, to find it again after loading a save
-	shut_at: number?, -- close the trunk then
+	shut_at: number?,
 	firm: boolean?, dive_told: boolean?, dived: boolean?, dry: boolean?, wet: number?,
-	dive: number?, -- filled while diving: seconds on dry land until the box is put behind Jason
+	dive: number?,
 }
 local cooler: CoolerBox? = nil
 -- set further down: takes the box and its fish out of the world (the data stays)
 local cooler_leave_world: () -> () = function() end
 
-local save_gen: number? = nil -- nil = story save storage not available
+local save_gen: number? = nil
 local save_checked = false
 
 local function encode(): string
 	local parts = { "1", tostring(earned) }
 	for _, f in basket do
 		table.insert(parts, f.key .. ":" .. tostring(f.grams) .. (if f.cooked then ":c" else ""))
+	end
+	if SPEAR.no_rope then
+		table.insert(parts, "&norope") -- older versions skip it
 	end
 	local c = cooler
 	if c then
@@ -796,6 +811,7 @@ local function decode(text: string?)
 	cooler = nil
 	basket = {}
 	earned = 0
+	SPEAR.no_rope = false
 	if type(text) ~= "string" or text == "" then
 		return
 	end
@@ -822,6 +838,10 @@ local function decode(text: string?)
 				local m = string.sub(fields[i], 6)
 				c.car_model = if m ~= "" then m else nil
 			end
+			continue
+		end
+		if fields[i] == "&norope" then
+			SPEAR.no_rope = true
 			continue
 		end
 		if fields[i] == "&sea" then
@@ -868,7 +888,7 @@ local function sync_save()
 			elseif not save_checked then
 				decode(vise.storage.get(STORAGE_KEY))
 			else
-				decode(nil) -- loaded save without a basket
+				decode(nil)
 			end
 			save_checked = true
 			log(string.format("basket loaded: %d fish%s", #basket,
@@ -1093,8 +1113,8 @@ end
 type Line = {
 	fish: string?, rod: string?, species: Species?, limit: number?,
 	tension: number, top: number, fighting: boolean, warned: boolean, snapped: boolean, at: number,
-	hooked: number, warned_at: number, strain: number, seen: number, -- strain: seconds above the limit
-	high: number, pull: number, load: number, last: number, -- pull: when the tension last went up
+	hooked: number, warned_at: number, strain: number, seen: number,
+	high: number, pull: number, load: number, last: number,
 }
 local line: Line? = nil
 
@@ -1134,7 +1154,7 @@ function bar.reeling(dt: number): boolean
 		x = (if i.is_down(0x4C) then 1 else 0) - (if i.is_down(0x4A) then 1 else 0)
 		y = (if i.is_down(0x49) then 1 else 0) - (if i.is_down(0x4B) then 1 else 0)
 	end
-	if x == 0 and y == 0 then -- the mouse, as the game sees it; smoothed, a hand never draws a clean circle
+	if x == 0 and y == 0 then
 		local ok1, lx = call("PAD::GET_CONTROL_NORMAL", "i32,u32->f32", 0, bar.look_lr)
 		local ok2, ly = call("PAD::GET_CONTROL_NORMAL", "i32,u32->f32", 0, bar.look_ud)
 		local k = math.min(dt * 12, 1)
@@ -1180,6 +1200,10 @@ pcall(vise.ui.on_hud, function()
 	local now = vise.perf.now_ms()
 	local dt = math.clamp((now - bar.drawn) / 1000, 0, 0.1)
 	bar.drawn = now
+	if SPEAR.stopped() then
+		bar.a = 0
+		return
+	end
 	bar.a = math.clamp(bar.a + (if now - bar.on < 300 then dt else -dt) * 5, 0, 1)
 	if bar.a <= 0 then
 		bar.shown = 0
@@ -1190,26 +1214,26 @@ pcall(vise.ui.on_hud, function()
 	local r, g, b = 0.36, 0.80, 0.42
 	if v >= 0.6 then
 		r, g, b = 0.95, 0.26, 0.21
-		a *= 0.8 + 0.2 * math.sin(now / 60) -- red pulses
+		a *= 0.8 + 0.2 * math.sin(now / 60)
 	elseif v >= 0.35 then
 		r, g, b = 1, 0.80, 0.20
 	end
 	local bw, bh = h * 0.30, h * 0.014
 	local x, y, m = (w - bw) / 2, h * LINE_BAR, h * 0.003
 	vise.ui.draw_rect(x - m, y - m, bw + m * 2, bh + m * 2, 0, 0, 0, 0.6 * bar.a, bh / 2 + m)
-	do -- at least a green dot
+	do
 		vise.ui.draw_rect(x, y, math.max(bw * math.min(v, 1), bh), bh, r, g, b, a, bh / 2)
 	end
-	for _, at in { 0.35, 0.6 } do -- where yellow and red begin
+	for _, at in { 0.35, 0.6 } do
 		vise.ui.draw_rect(x + bw * at - 1, y, 2, bh, 0, 0, 0, 0.55 * bar.a)
 	end
 	local px = h * 0.022
 	local ty = y - px * 1.45
-	for i = 1, 2 do -- a shadow, then the text
+	for i = 1, 2 do
 		local o, c = if i == 1 then 1.5 else 0, if i == 1 then 0 else 1
 		if vise.ui.draw_text_px then
 			vise.ui.draw_text_px(w / 2 + o, ty + o, bar.text, px, c, c, c, bar.a, 1, 1)
-		else -- before VISE 0.9.5: one size only
+		else
 			vise.ui.draw_text(x + o, ty + o, bar.text, c, c, c, bar.a)
 		end
 	end
@@ -1230,7 +1254,7 @@ local function snap_line(l: Line)
 	log(string.format("line snapped: tension %.3f, limit %.3f, %s, method %s", l.tension, l.limit or 0,
 		if l.species then l.species.en else "unknown fish", SNAP_METHOD))
 	clear_line_message()
-	if bar.works() then -- the subtitle line often belongs to Jason just then
+	if bar.works() then
 		bar.snapped = clock
 	else
 		line_message(tr("line_snapped"), 5000)
@@ -1327,12 +1351,12 @@ local fire_cost: (number?) -> string?
 local show_button: (({ number })?, string?) -> (boolean, boolean?) -- the button over the grill, this tick; false = VISE can't draw it
 local fish_len: { [string]: number } = {} -- how long each fish on the grate lies there, by its bones
 local check_drawing: () -> () -- tells the player when the dot and the fire can't be drawn
-do -- (a block: Luau allows 200 locals at the top level)
+do
 -- Nobody should wonder why the dot or the fire is missing. VISE never calls the HUD function
 -- while drawing is off (frame generation, or enable_overlay = false).
-local DRAW_WAIT = 5.0 -- seconds something had to be drawn before we say so
+local DRAW_WAIT = 5.0
 local hud_alive = false
-local draw_wanted = 0.0 -- seconds
+local draw_wanted = 0.0
 local draw_wanted_at = -1.0
 local draw_told = false
 local hint_cleared = false
@@ -1359,7 +1383,7 @@ check_drawing = function()
 		return
 	end
 	if hud_alive then
-		if not hint_cleared then -- drawing works (again): tell it again if it ever stops
+		if not hint_cleared then
 			hint_cleared = true
 			if vise.storage.get("draw_hint") ~= nil then
 				vise.storage.set("draw_hint", nil)
@@ -1460,6 +1484,9 @@ end
 SPEAR.hidden = lure_hidden
 
 -- The first thing of this kind (see GLOW_HIDE_FLAGS) on a line, and where
+SPEAR.hit_entity = function(): string
+	return buffer.tostring(los_entity)
+end
 SPEAR.hit_point = function(x: number, y: number, z: number, x2: number, y2: number, z2: number, kind: number, ped: string): (boolean, number?, number?, number?)
 	local ok, probe = call("SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE", "v3,v3,i32,h,i32->i32",
 		x, y, z, x2, y2, z2, kind, ped, 7)
@@ -1544,14 +1571,14 @@ SPEAR.deck = function(v: string, ped: string?): any
 		px, py, pz = coords(ped)
 		local vx, vy, vz = coords(v)
 		if px and vx and (px - vx) ^ 2 + (py - vy) ^ 2 > 45 * 45 then
-			return nil -- nothing to feel from that far away
+			return nil
 		end
 	end
 	if px then
 		local ok, lx, ly, lz = call("ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS", "h,v3->v3", v, px, py, pz)
 		if ok and type(lx) == "number" and math.abs(ly) < 40 and math.abs(lx) < 5 and lz > bottom and lz < top + 2 then
 			jx, jy = lx, ly
-			top = lz + 0.7 -- under a roof, if he stands under one
+			top = lz + 0.7
 			y0, y1 = math.max(y0, ly - 3.5), math.min(y1, ly + 3.5)
 		end
 	end
@@ -1667,6 +1694,9 @@ end
 
 pcall(vise.ui.on_hud, function()
 	hud_alive, SPEAR.drawn = true, true
+	if SPEAR.stopped() then
+		return
+	end
 	local x = glow_x
 	if x == nil then
 		return
@@ -1675,7 +1705,7 @@ pcall(vise.ui.on_hud, function()
 	if w <= 0 or h <= 0 then
 		return
 	end
-	local size = glow_px * 2 -- core plus halo
+	local size = glow_px * 2
 	draw_pic(GLOW_IMAGE, x * w - size / 2, glow_y * h - size / 2, size, size, 1, 1, 1, glow_a)
 end)
 
@@ -1719,7 +1749,7 @@ local function paint(p: Pic, x: number, y: number, w: number, h: number, r: numb
 	end
 end
 
-local DOT_EDGE = { 245, 233, 221, 208, 196, 184, 173, 161, 150, 139, 129, 119, 109, 100, 91, 82, 74, 66, 58, 51, 44, 38, 32, 26, 21, 16, 12, 9, 5, 3, 1, 0, 0 } -- strength from the middle outwards
+local DOT_EDGE = { 245, 233, 221, 208, 196, 184, 173, 161, 150, 139, 129, 119, 109, 100, 91, 82, 74, 66, 58, 51, 44, 38, 32, 26, 21, 16, 12, 9, 5, 3, 1, 0, 0 }
 local dot = new_pic(64, function(x, y)
 	local r = math.sqrt((x - 31.5) ^ 2 + (y - 31.5) ^ 2)
 	local i = math.floor(r)
@@ -1728,14 +1758,14 @@ local dot = new_pic(64, function(x, y)
 	end
 	return math.floor(DOT_EDGE[i + 1] + (DOT_EDGE[i + 2] - DOT_EDGE[i + 1]) * (r - i) + 0.5)
 end)
-local FIRE_HEIGHT = 0.04 -- metres a flame rises at most
-local FIRE_SPOTS = 24 -- how many places burn at once
-local FIRE_LIFE_MIN, FIRE_LIFE_MAX = 1.2, 3.5 -- seconds a flame stays before it moves on
+local FIRE_HEIGHT = 0.04
+local FIRE_SPOTS = 24
+local FIRE_LIFE_MIN, FIRE_LIFE_MAX = 1.2, 3.5
 type Spot = {
 	x: number, y: number, seed: number,
-	from: number, till: number, -- when it burns
-	blocked: boolean, -- something solid in front of it
-	room: number, -- metres free around it, seen from the camera: smaller than the glow = shrink
+	from: number, till: number,
+	blocked: boolean,
+	room: number,
 	sx: number?, sy: number, f: number, life: number,
 }
 local spots: { Spot } = {}
@@ -1743,16 +1773,16 @@ for n = 1, FIRE_SPOTS do
 	spots[n] = { x = 9, y = 9, seed = n * 13.7, from = 0, till = 0, blocked = false, room = 0, sy = 0, f = 0, life = 0 }
 end
 local fire_grill = ""
-local fire_since = 0.0 -- the grill is open
-local fire_lit = 0.0 -- the flames start
+local fire_since = 0.0
+local fire_lit = 0.0
 local fire_at = -1.0
 local fire_next = 0
 local turning_until = 0.0
 local burning = false
 local fish_follow = 0
 local follow_wait = 0
-local fire_d = 3.0 -- metres from the camera
-local up_x, up_y = 0.0, 0.0 -- where 1 m up points on the screen (share of the screen)
+local fire_d = 3.0
+local up_x, up_y = 0.0, 0.0
 
 -- Everything is worked out as seen from the grill: x along it, y to its back, z up.
 type V3 = { number }
@@ -1952,11 +1982,11 @@ local function read_body(f: { V3 }, ped: string)
 			local a, b, c = at[side .. "finger" .. n .. "0"], at[side .. "finger" .. n .. "1"], at[side .. "finger" .. n .. "2"]
 			if hand and (a or b) and (b or c) then
 				fingers += 1
-				rod(hand, a or b, 0.022) -- the palm
+				rod(hand, a or b, 0.022)
 				rod(a, b, 0.013)
 				rod(b, c, 0.012)
 				local tip, last = c or b, if c then b else a
-				if tip and last then -- and the last joint, which has no bone at its end
+				if tip and last then
 					rod(tip, { tip[1] * 1.8 - last[1] * 0.8, tip[2] * 1.8 - last[2] * 0.8, tip[3] * 1.8 - last[3] * 0.8 }, 0.011)
 				end
 			end
@@ -2041,7 +2071,7 @@ end
 -- Smoke: soft wisps that rise from the grate, spread and fade. Pictures are not lit by the
 -- game, so the grey follows the time of day (else it would glow at night).
 local SMOKE = GRILL_LOOK.smoke
-local function smoke_pic(rows: { string }): Pic -- 64 x 64, one letter per pixel (base 64 digits)
+local function smoke_pic(rows: { string }): Pic
 	local code = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 	local value: { [number]: number } = {}
 	for i = 1, 64 do
@@ -2123,11 +2153,11 @@ local SMOKE_PICS = {
 	}),
 }
 local SMOKE_PUFFS = 26
-local SMOKE_TIME = 4.5 -- seconds a wisp lasts
-local SMOKE_RISE = 0.95 -- metres it rises
+local SMOKE_TIME = 4.5
+local SMOKE_RISE = 0.95
 type Puff = {
 	x: number, y: number, seed: number, from: number, life: number, pic: Pic,
-	seen: number, blocked: boolean, -- seen: 0 = behind Jason or a wall, 1 = in full view
+	seen: number, blocked: boolean,
 	sx: number?, sy: number, size: number, a: number,
 }
 local puffs: { Puff } = {}
@@ -2138,7 +2168,7 @@ end
 local smoke_next = 0
 local smoke_grey, smoke_grey_at = 0.7, -99.0
 
-local function day_light(): number -- 0 = night, 1 = day
+local function day_light(): number
 	local okh, hour = call("CLOCK::GET_CLOCK_HOURS", "->i32")
 	local okm, minute = call("CLOCK::GET_CLOCK_MINUTES", "->i32")
 	if not okh or type(hour) ~= "number" then
@@ -2170,7 +2200,7 @@ local function update_smoke(g: string, f: { V3 }, c: V3, z0: number)
 				p.blocked = lure_hidden(g, wx, wy, wz, 0.05)
 			end
 			local free = if p.blocked then 0 else math.clamp(room_at(c, x, y, z, body_rods, 1) / (size * 0.3), 0, 1)
-			p.seen += (free - p.seen) * 0.25 -- slides, no popping
+			p.seen += (free - p.seen) * 0.25
 			local d = math.sqrt((c[1] - x) ^ 2 + (c[2] - y) ^ 2 + (c[3] - z) ^ 2)
 			local sx, sy = to_screen(wx, wy, wz)
 			p.a = 0.45 * SMOKE * math.min(1, age / 0.15) * (1 - age) ^ 1.1 * p.seen * math.clamp((d - 0.5) / 0.6, 0, 1)
@@ -2184,13 +2214,13 @@ end
 -- over. They are worked out on the fish itself (its x points out of its side, y to its head,
 -- z to its back fin), so they turn with it.
 local MARKS = GRILL_LOOK.marks
-local MARK_AT = { 0.062, 0.028, -0.006, -0.040, -0.074 } -- metres along the fish, + = towards the head
-local MARK_UP = 0.012 -- the body lies a bit more towards the back fin than its middle point
-local MARK_REACH = { 0.036, 0.044, 0.045, 0.039, 0.028 } -- how far up and down the side
+local MARK_AT = { 0.062, 0.028, -0.006, -0.040, -0.074 }
+local MARK_UP = 0.012
+local MARK_REACH = { 0.036, 0.044, 0.045, 0.039, 0.028 }
 local BROWN = GRILL_LOOK.brown
 type Toast = { x: number, y: number, size: number, a: number }
 local lies_since: { [string]: number } = {} -- the fish lies on its other side since then
-local toast: { Toast } = {} -- soft brown patches, several on each fish
+local toast: { Toast } = {}
 type Mark = { x: { number }, y: { number }, free: { number }, a: number, w: number, seed: number }
 local marks: { Mark } = {}
 
@@ -2198,7 +2228,7 @@ local fish_frames: { [string]: { { V3 } } } = {}
 local fish_frames_at: { [string]: number } = {}
 local function fish_frame(e: string): { V3 }?
 	local at = fish_frames_at[e]
-	if at == nil or clock - at > 0.5 then -- it lies still: twice a second is enough
+	if at == nil or clock - at > 0.5 then
 		fish_frames[e] = read_frame(e) :: any
 		fish_frames_at[e] = clock
 	end
@@ -2226,7 +2256,7 @@ local function update_marks(f: { V3 }, c: V3, grilled_side: { [string]: number }
 				for i = 0, 7 do
 					local along = 0.098 - i * 0.0245 - 0.008
 					local u = (along - 0.02) / 0.15
-					local round = math.sqrt(math.max(0, 1 - u * u)) -- the body is widest in the middle
+					local round = math.sqrt(math.max(0, 1 - u * u))
 					for j = -2, 2 do
 						local v = j / 2 * (0.05 * round - 0.016)
 						local at = to_grill(f, to_world(o, 0.018 * side, along, MARK_UP + v))
@@ -2289,11 +2319,11 @@ end
 -- The button to press, floating over the fish: Cross / A, or the key without a controller
 local BUTTON_CROSS = "Patasnijak_FishBasket_cross.png"
 local BUTTON_EMPTY = "Patasnijak_FishBasket_button.png" -- for a letter
-local BUTTON_AT = { 0, 0, 1.17 } -- seen from the grill
+local BUTTON_AT = { 0, 0, 1.17 }
 local PS_MARK = "Patasnijak_FishBasket_ps.png" -- there = PlayStation prompts are set
 local ps_mark = false
 local ps_looks = 0
-local button_at = -9.0 -- when it was last asked for
+local button_at = -9.0
 local button_since = 0.0
 local button_x: number? = nil
 local button_y = 0.0
@@ -2329,7 +2359,7 @@ end
 local function text_px(x: number, y: number, text: string, px: number, r: number, g: number, b: number, a: number, weight: number, align: number)
 	if vise.ui.draw_text_px then
 		vise.ui.draw_text_px(x, y, text, px, r, g, b, a, weight, align)
-	else -- before VISE 0.9.5: one size only
+	else
 		vise.ui.draw_text(if align == 1 then x - px * 0.3 else x, y, text, r, g, b, a)
 	end
 end
@@ -2348,7 +2378,9 @@ local function draw_button(w: number, h: number)
 	local size = h * 0.046 * (0.7 + 0.3 * a) * (1 + 0.05 * math.sin(t * 5))
 	local x, y = bx * w, button_y * h
 	local pad = vise.input.pad_connected()
-	local letter = if not pad then TURN_KEYS.key
+	local two = SPEAR.second
+	local keys = if two and two.at == clock then two.keys else nil
+	local letter = if not pad then (if keys then keys.yes else TURN_KEYS.key)
 		elseif TURN_BUTTON == "A" or (TURN_BUTTON ~= "X" and not ps_mark and vise.input.pad_type() == "xbox") then "A"
 		else nil
 	draw_pic(if letter then BUTTON_EMPTY else BUTTON_CROSS, x - size / 2, y - size / 2, size, size, 1, 1, 1, a)
@@ -2360,10 +2392,9 @@ local function draw_button(w: number, h: number)
 	local tx, ty = x + size * 0.68, y - px * 0.6
 	text_px(tx + 1.5, ty + 1.5, label, px, 0, 0, 0, a * 0.8, 1, 0)
 	text_px(tx, ty, label, px, 1, 1, 1, a, 1, 0)
-	local two = SPEAR.second
 	if two and two.at == clock then
 		local y2 = y + h * 0.055
-		local mark = if not pad then SPEAR.loose.key elseif letter == "A" then "B" else nil
+		local mark = if not pad then (if keys then keys.no else SPEAR.loose.key) elseif letter == "A" then "B" else nil
 		draw_pic(if mark then BUTTON_EMPTY else "Patasnijak_FishBasket_circle.png", x - size / 2, y2 - size / 2, size, size, 1, 1, 1, a)
 		if mark then
 			text_px(x, y2 - px * 0.6, mark, px, 0.04, 0.04, 0.04, a, 2, 1)
@@ -2458,7 +2489,7 @@ update_flames = function(g: string, grate_z: number, fish: { string }, fish_tota
 			end
 			rods_of[e] = rods or rods_of[e]
 			gather_rods(fish)
-			break -- one per tick
+			break
 		end
 	end
 	if waiting and not burning then
@@ -2499,7 +2530,7 @@ update_flames = function(g: string, grate_z: number, fish: { string }, fish_tota
 		local x, y, z = to_world(f, q.x, q.y, z0)
 		q.blocked = lure_hidden(g, x, y, z, 0.03)
 	end
-	local grow = math.clamp((clock - fire_lit) / 2, 0, 1) -- the fire catches slowly
+	local grow = math.clamp((clock - fire_lit) / 2, 0, 1)
 	local up_done = false
 	for _, p in spots do
 		if p.till > clock and not p.blocked then
@@ -2524,6 +2555,9 @@ update_flames = function(g: string, grate_z: number, fish: { string }, fish_tota
 end
 
 pcall(vise.ui.on_hud, function()
+	if SPEAR.stopped() then
+		return
+	end
 	if SPEAR.marks_at == clock then
 		local w, h = vise.ui.viewport_size()
 		local px = h * 0.02
@@ -2538,15 +2572,15 @@ pcall(vise.ui.on_hud, function()
 			text_px(x, y + px * 0.4, m.text, px, 0.75, 1, 1, 1, 1, 1)
 		end
 	end
-	if fire_at ~= clock then -- no grill burns
+	if fire_at ~= clock then
 		local roped = SPEAR.lines_at == clock
-		if button_at == clock or roped then -- but there is a speared fish
+		if button_at == clock or roped then
 			local bw, bh = vise.ui.viewport_size()
 			if bw > 0 and bh > 0 then
 				for _, rope in (if roped then SPEAR.lines else {}) do
 					for i = 2, #rope do
 						local p, q = rope[i - 1], rope[i]
-						local va = (p.v + q.v) / 2 -- hidden behind Jason or a rock: not drawn
+						local va = (p.v + q.v) / 2
 						if p.x and q.x and va > 0.02 then
 							vise.ui.draw_line(p.x * bw, p.y * bh, q.x * bw, q.y * bh, 0.75, 0.78, 0.72, 0.75 * va, math.max(1, bh / 720))
 						end
@@ -2562,7 +2596,7 @@ pcall(vise.ui.on_hud, function()
 	if w <= 0 or h <= 0 then
 		return
 	end
-	local m = h * 1.07 / fire_d -- pixels per metre at that distance (about 50 degrees of view)
+	local m = h * 1.07 / fire_d
 	local ux, uy = up_x * w, up_y * h
 	local function puff(x: number, y: number, pw: number, ph: number, green: number, blue: number, a: number)
 		paint(dot, x - pw / 2, y - ph / 2, pw, ph, 1, green, blue, a)
@@ -2646,7 +2680,7 @@ local function update_line()
 		end
 	end
 	local wet = catch == nil and clock - bar.wet < 0.8 -- (a wave or a jump doesn't make the bar blink)
-	if wet then -- no fish yet: an empty bar
+	if wet then
 		bar.on, bar.level, bar.text = vise.perf.now_ms(), 0, tr("bar_ok")
 	end
 	local l = line
@@ -2657,7 +2691,7 @@ local function update_line()
 		if bar.reeling(dt) then
 			bar.reel = clock
 		end
-		local reeling = clock - bar.reel < 0.15 -- (long enough for quick taps)
+		local reeling = clock - bar.reel < 0.15
 		if reeling then
 			l.load += math.max(l.tension - l.last, 0)
 		else
@@ -2670,7 +2704,7 @@ local function update_line()
 				l.strain = math.min(l.strain + dt, hold)
 			end
 			if clock - l.warned_at > 2.5 and l.strain < hold then
-				l.warned_at = clock - 1.5 -- say it again, it counts as warned
+				l.warned_at = clock - 1.5
 				if not bar.works() then
 					line_message(tr("line_tight"), 3000)
 				end
@@ -2879,7 +2913,7 @@ local function find_box(c: CoolerBox, dt: number)
 			call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", h, true, true)
 			call("VISE::_SET_ENTITY_CAN_BREAK", "h,b->i32", h, false)
 			call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, c.h)
-			c.grounded = 20 -- the ground may not be loaded yet: try for a few seconds
+			c.grounded = 20
 			if c.mode ~= "ground" then
 				on_box_found(c)
 				return
@@ -2917,7 +2951,7 @@ local function new_cooler(ped: string): CoolerBox?
 			if ground then
 				x, y, z = ax, ay, az
 				if height and height > az and height < az + 1.2 then
-					z = height + 0.02 -- a jetty higher than the deck he stands on
+					z = height + 0.02
 				end
 				firm = true
 				if i > 1 then
@@ -2928,7 +2962,7 @@ local function new_cooler(ped: string): CoolerBox?
 		end
 	end
 	if x == nil then
-		x, y, z = fx, fy, fz -- no ground found anywhere: behind him, as before
+		x, y, z = fx, fy, fz
 	end
 	if x == nil then
 		return nil
@@ -3002,7 +3036,7 @@ local function into_cooler(ped: string)
 				return
 			end
 			if not deck then
-				box.dive = box.dive or 0 -- (update_cooler puts it onto the boat)
+				box.dive = box.dive or 0
 			end
 			local fish, weighed = make_fish(c.species)
 			table.insert(box.fish, fish)
@@ -3043,7 +3077,7 @@ local function into_cooler(ped: string)
 	save()
 	end_catch()
 	in_cooler[c.entity] = true
-	local hide = true -- the cooler is closed: every fish goes in out of sight
+	local hide = true
 	local sh: Shown = { e = c.entity, slot = if hide then 1 else cb.next_slot % COOLER_SHOW, lay_at = nil,
 		born = clock, dead = false, fails = 0, hide = hide }
 	if not hide then
@@ -3081,8 +3115,8 @@ local update_carry: (CoolerBox, string, number) -> ()
 local put_away_empty: () -> ()
 local allow_gestures: (string, boolean) -> ()
 local hands_full: (string) -> boolean
-local cooler_marker: (string?, number) -> () -- on the map; nil = remove it
-local carry_quiet = { until_t = 0.0 } -- after each cooler action no new prompt for a moment
+local cooler_marker: (string?, number) -> ()
+local carry_quiet = { until_t = 0.0 }
 
 -- ---------------------------------------------------------------------------
 -- Carrying the cooler and the car's trunk
@@ -3096,12 +3130,12 @@ do
 -- box straight into his hands; stopped at once, he keeps carrying it. The cooler
 -- rides on that box (which is a bit smaller, so it is hidden inside). The game's own
 -- square button puts it down again; the box then goes away and the cooler stands.
-local IN_CAR_Z = -0.15                       -- the smaller cooler (1.4) sat 15 cm too high in a truck bed (Test 46)
-local TRUNK_REACH = 2.8                       -- metres from the trunk for the prompt
+local IN_CAR_Z = -0.15
+local TRUNK_REACH = 2.8
 local TRUNK_DOOR = 5
-local SCEN_BOX_IN_HANDS = 0x3B0545B0           -- carry_putdown_box_1: starts with the box in the hands
-local TAKE_WAIT = 4.0                         -- seconds the box may take to come
-local ON_BOX_Z, ON_BOX_TURN = -0.05, math.pi  -- the cooler on the carried box (Carry Test 0.39)
+local SCEN_BOX_IN_HANDS = 0x3B0545B0
+local TAKE_WAIT = 4.0
+local ON_BOX_Z, ON_BOX_TURN = -0.05, math.pi
 
 local function signed32(n: number): number
 	return if n >= 2147483648 then n - 4294967296 else n
@@ -3182,7 +3216,7 @@ local function trunk_spot(v: string): { x: number, y: number, z: number, lid: bo
 	local okm, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", v)
 	if okm and type(model) == "string" and call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", model, dims_min, dims_max) then
 		local y0 = buffer.readf32(dims_min, 4)
-		if y0 < -0.5 then -- a real car is longer than that
+		if y0 < -0.5 then
 			ymin = y0
 		end
 	end
@@ -3243,7 +3277,7 @@ local function attach_in_car(c: CoolerBox, hide: boolean)
 	if sp.floor and call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", COOLER_HASH, dims_min, dims_max) then
 		local under = buffer.readf32(dims_min, 8)
 		if under > -1 and under < 0.5 then
-			z -= under -- its underside on the deck
+			z -= under
 		end
 	end
 	call("ENTITY::ATTACH_ENTITY_TO_ENTITY", ATTACH_SIG, box, v, -1,
@@ -3476,7 +3510,7 @@ local function cooler_out_of_lost_car(c: CoolerBox, ped: string)
 	c.mode, c.car, c.spot, c.car_wait = "ground", nil, nil, 0
 	local oks, swim = call("PED::IS_PED_SWIMMING", "h->b", ped)
 	if (oks and swim == true) or SPEAR.on_boat(ped) or SPEAR.indoors(ped) then
-		c.dive = 0 -- at sea: onto the boat he is on, or once he is on land
+		c.dive = 0
 		save()
 		return
 	end
@@ -3604,7 +3638,7 @@ update_carry = function(c: CoolerBox, ped: string, dt: number)
 		for _, name in { "PLAYER::GET_PLAYERS_LAST_VEHICLE", "VEHICLE::GET_LAST_DRIVEN_VEHICLE" } do
 			local ok, h = call(name, "->h")
 			if ok and is_entity(h) and exists(h) then
-				local same = if c.car_model then model_of(h) == c.car_model else true -- (a save from before: no model)
+				local same = if c.car_model then model_of(h) == c.car_model else true
 				local hx, hy, hz = coords(h)
 				local here = hx ~= nil and dist2(c.x, c.y, c.z, hx, hy, hz) <= 10 * 10
 				if same or here then
@@ -4009,7 +4043,7 @@ local function start_catch(entity: string, species: Species)
 		then tr("how_keep_pad")
 		else tr("how_keep_key", KEY_KEEP)
 	if SPEAR.drawn then
-		return -- the button at the fish says it all
+		return
 	end
 	if COOLER then
 		notify(species_name(species), tr("cooler_catch", rarity_name(species.rarity)), 4, true)
@@ -4089,8 +4123,8 @@ end
 
 local spear = { target = nil :: string?, update = nil :: any, take = nil :: any }
 do
-	type Seen = { species: Species, dead_at: number?, x: number, y: number, z: number, near: number, told: boolean, roped: boolean, alive: boolean, taut: boolean?, got: boolean?, paid: boolean?, room: number?, free: { number }? }
-	local land: { x: number, y: number, z: number }? = nil -- where Jason last stood on dry land
+	type Seen = { species: Species, dead_at: number?, x: number, y: number, z: number, near: number, told: boolean, roped: boolean, hit: boolean?, alive: boolean, taut: boolean?, got: boolean?, paid: boolean?, room: number?, free: { number }? }
+	local land: { x: number, y: number, z: number }? = nil
 	local seen: { [string]: Seen } = {}
 	local count, probe, t_probe, t_check, lines = 0, 0, 0.0, 0.0, 0
 	local prompt: any = nil
@@ -4113,7 +4147,7 @@ do
 	end
 	local mute_until = -99.0
 	local function mute_buttons()
-		if armed and clock < mute_until then
+		if (armed or clock < SPEAR.ask_end) and clock < mute_until then
 			for _, control in MUTED do
 				call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, control, true)
 			end
@@ -4121,12 +4155,12 @@ do
 	end
 	local shot_told, hit_at, hunt = -99.0, -99.0, 0
 	local lost_shot = -99.0
-	local shot_at = -99.0 -- when a spear was fired last
+	local shot_at = -99.0
 	type Reel = { e: string, s: Seen, t: number, time: number, x: number, y: number, z: number }
 	local reel: Reel? = nil
-	local last_n: number? = nil -- spears at the last look
-	local paid_at = -99.0 -- when one was given back last
-	local ammo_top = 0 -- the most spears he had on this dive: never more than that come back
+	local last_n: number? = nil
+	local paid_at = -99.0
+	local ammo_top = 0
 
 	local function note(msg: string)
 		lines += 1
@@ -4220,7 +4254,7 @@ do
 		local undo = clock - paid_at < 3
 		if got == nil or got.got then
 			for e, s in seen do
-				if s.dead_at and px and exists(e) and (s.roped or s.paid) then
+				if s.dead_at and px and exists(e) and (s.roped or s.hit or s.paid) then
 					local fx, fy, fz = coords(e)
 					if fx and dist2(fx, fy, fz, px, py, pz) < 25 then
 						got = s
@@ -4248,11 +4282,11 @@ do
 	end
 
 	local function spear_back(ped: string, s: Seen)
-		if not s.roped then
+		if not s.roped and not s.hit then
 			return
 		end
 		watch_spears(ped)
-		s.roped = false
+		s.roped, s.hit = false, false
 		local n, kind = spears(ped)
 		if SPEAR.give_back and not s.got and n and n < ammo_top then
 			call("WEAPON::SET_PED_AMMO_BY_TYPE", "h,u32,i32,u32->", ped, kind, n + 1, 0)
@@ -4282,9 +4316,9 @@ do
 		local far = math.sqrt(dist2(fx, fy, fz, hx, hy, hz))
 		local points = {}
 		for i = 1, ROPE_POINTS do
-			local t = ((i - 1) / (ROPE_POINTS - 1)) ^ 1.5 -- closer together near Jason
+			local t = ((i - 1) / (ROPE_POINTS - 1)) ^ 1.5
 			local x, y = hx + (fx - hx) * t, hy + (fy - hy) * t
-			local z = hz + (fz - hz) * t - far * 0.5 * slack * t * (1 - t) -- hangs through while it is loose
+			local z = hz + (fz - hz) * t - far * 0.5 * slack * t * (1 - t)
 			local sx, sy = SPEAR.to_screen(x, y, z)
 			if sx and (fresh or (i + ropes) % 3 == 0) then
 				seen_at[i] = if SPEAR.hidden(e, x, y, z, 0.06) then 0 else 1
@@ -4409,10 +4443,12 @@ do
 			pocket(ped, r.e, r.s)
 			return
 		end
-		k = k * k * (3 - 2 * k) -- starts and ends softly
+		k = k * k * (3 - 2 * k)
 		local x, y, z = r.x + (hx - r.x) * k, r.y + (hy - r.y) * k, r.z + (hz - r.z) * k
 		call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", r.e, x, y, z, false, false, false, 0.0)
-		draw_rope(ped, r.e, r.s, x, y, z, 0)
+		if r.s.roped then
+			draw_rope(ped, r.e, r.s, x, y, z, 0)
+		end
 	end
 
 	local function is_dead(e: string): boolean
@@ -4438,7 +4474,7 @@ do
 		local alive = not is_dead(e)
 		seen[e] = { species = s, dead_at = nil, x = fx or 0, y = fy, z = fz, near = 0, told = false, roped = false, alive = alive }
 		count += 1
-		if not alive and clock - shot_at < 8 then
+		if not alive and (clock - shot_at < 8 or (hit_at < shot_at and clock - shot_at < 30)) then
 			seen[e].alive = true -- hit before we knew it: it was his spear
 			note("already hit when found (" .. how .. ")")
 		elseif not alive then
@@ -4457,7 +4493,7 @@ do
 
 	local me: number? = nil
 	local aimed: string? = nil
-	local ray = nil :: { number }? -- x, y, z, direction
+	local ray = nil :: { number }?
 	local shot_ray = nil :: { number }?
 	local step = 0
 	local function take_aim(ped: string)
@@ -4490,15 +4526,35 @@ do
 		local okr, rx, _, rz = call("CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
 		if okr and type(rx) == "number" then
 			local fx, fy, fz = -math.sin(rz) * math.cos(rx), math.cos(rz) * math.cos(rx), math.sin(rx)
-			if fx * dx + fy * dy + fz * dz > 0.6 then -- (else the angles mean something else: past his head then)
+			if fx * dx + fy * dy + fz * dz > 0.6 then
 				dx, dy, dz = fx, fy, fz
 			end
 		end
 		ray = { cx, cy, cz, dx, dy, dz, len }
 	end
 
+	local flown = nil :: { number }?
+	local sought = 0
 	SPEAR.shot_line = function()
-		shot_ray = ray
+		shot_ray, flown, sought = ray, ray, 0
+	end
+	local function seek(ped: string)
+		local a = flown
+		if a == nil or hit_at >= shot_at or clock - shot_at > 30 then
+			return
+		end
+		local x, y, z = a[1], a[2], a[3]
+		if clock - shot_at < 0.4 then
+			local d, f = a[7] + 0.5, a[7] + 28
+			if SPEAR.hit_point(x + a[4] * d, y + a[5] * d, z + a[6] * d, x + a[4] * f, y + a[5] * f, z + a[6] * f, 4 + 8, ped) then
+				meet(ped, SPEAR.hit_entity(), "shot")
+			end
+		end
+		for _ = 1, 6 do
+			local d = a[7] + 1 + sought % 22
+			probe_at(ped, x + a[4] * d, y + a[5] * d, z + a[6] * d - sought // 22 % 6, 1, sought // 132 % 4)
+			sought += 1
+		end
 	end
 
 	local function along(ped: string, n: number, drop: number, r: number, way: number?)
@@ -4576,7 +4632,7 @@ do
 		local d1, d2 = a[7] + 1, a[7] + 45
 		local hit, x, y, z = SPEAR.hit_point(a[1] + a[4] * d1, a[2] + a[5] * d1, a[3] + a[6] * d1,
 			a[1] + a[4] * d2, a[2] + a[5] * d2, a[3] + a[6] * d2, 1 + 2 + 16, ped)
-		if not hit then -- too far: it sinks after about 25 m
+		if not hit then
 			local d = a[7] + 25
 			local fx, fy, fz = a[1] + a[4] * d, a[2] + a[5] * d, a[3] + a[6] * d
 			hit, x, y, z = SPEAR.hit_point(fx, fy, fz, fx, fy, fz - 80, 1 + 16, ped)
@@ -4625,7 +4681,13 @@ do
 	end
 
 	local function show_lost(ped: string, dt: number)
-		if not SPEAR.show_lost or (#lost == 0 and clock - shot_at > 5) then
+		local stuck: { [string]: Seen } = {} -- hit without the rope: the spear is still in the fish
+		for e, s in seen do
+			if s.hit and not s.roped and not s.got and s.dead_at and exists(e) then
+				stuck[e] = s
+			end
+		end
+		if not SPEAR.show_lost or (#lost == 0 and next(stuck) == nil and clock - shot_at > 5) then
 			return
 		end
 		t_focus += dt
@@ -4658,12 +4720,23 @@ do
 			if l.near > 3 or clock - l.at > 900 then
 				table.remove(lost, i) -- he looked there: it isn't
 				note("mark removed")
-			elseif focus and not full and d < 80 then
+			elseif focus and not full and d < 150 then
 				local x, y = SPEAR.to_screen(l.x, l.y, l.z)
 				if x and y then
 					local x2, y2 = SPEAR.to_screen(l.x - l.dx * 0.9, l.y - l.dy * 0.9, l.z - l.dz * 0.9)
 					table.insert(marks, { x, y, if y2 then x2 else nil, y2, text = string.format("%s  %.0f m", tr("spear_mark"), d) })
 				end
+			end
+		end
+		for e, s in (if focus then stuck else {}) do
+			local fx, fy, fz = coords(e)
+			local x, y = nil :: number?, nil :: number?
+			if fx then
+				x, y = SPEAR.to_screen(fx, fy, fz)
+			end
+			if fx and x and y then
+				table.insert(marks, { x, y, text = string.format("%s: %s  %.0f m", tr("spear_mark"),
+					species_name(s.species), math.sqrt(dist2(fx, fy, fz, px, py, pz))) })
 			end
 		end
 		if focus then
@@ -4685,18 +4758,72 @@ do
 	local function leave()
 		local ped = player()
 		for _, s in seen do
-			if ped then
-				spear_back(ped, s) -- out of the water the rope comes off
+			if ped and s.roped then
+				spear_back(ped, s)
 			end
 		end
 		drop_prompt()
 		seen, count = {}, 0
 	end
 
+	SPEAR.choose = function(ped: string, dt: number, wet: boolean)
+		SPEAR.gear_at += dt
+		if SPEAR.gear_at >= 0.2 then
+			SPEAR.gear_at = 0
+			local ok, has = call("WEAPON::HAS_PED_GOT_WEAPON", "h,u32,i32,b->b", ped, SPEAR.gun, 0, false)
+			if ok then
+				if has == true and SPEAR.gear == false and not wet then
+					SPEAR.asked = clock
+					note("diving gear on")
+					if SPEAR.no_rope then
+						SPEAR.no_rope = false
+						save()
+					end
+					if not SPEAR.drawn then
+						notify(tr("rope_ask"), tr("rope_ask_text"), 4)
+					end
+				elseif has ~= true or wet then
+					SPEAR.asked = nil
+				end
+				SPEAR.gear = has == true
+			end
+		end
+		local asked = SPEAR.asked
+		if asked == nil or wet or catch ~= nil or GameUI.is_menu_open() then
+			return
+		end
+		local x, y, z = coords(ped)
+		if x == nil then
+			return
+		end
+		show_button({ x, y, z + 1.1 }, tr("rope_yes"))
+		SPEAR.second = { label = tr("rope_no"), at = clock, keys = SPEAR.ask_keys }
+		mute_until = clock + 0.4
+		SPEAR.ask_end = mute_until
+		if clock - asked < 0.4 then
+			return -- (a press from before doesn't count)
+		end
+		local o, n = vise.input.pad_just_pressed(SPEAR.loose.pad), vise.input.just_pressed(SPEAR.ask_keys.no)
+		local cross, y_key = vise.input.pad_just_pressed(TURN_KEYS.pad), vise.input.just_pressed(SPEAR.ask_keys.yes)
+		if o or n or cross or y_key then
+			local yes = not (o or n)
+			note(string.format("%s rope after %.1f s (%s%s%s%s)", if yes then "with" else "without", clock - asked,
+				if o then "O" else "", if cross then "X" else "", if n then "N" else "", if y_key then "Y" else ""))
+			SPEAR.asked = nil
+			if not yes then
+				SPEAR.no_rope = true
+				save()
+			end
+		end
+	end
+
 	spear.update = function(ped: string, dt: number)
 		local ok1, swim = call("PED::IS_PED_SWIMMING", "h->b", ped)
 		local ok2, dive = call("PED::IS_PED_SWIMMING_UNDER_WATER", "h->b", ped)
 		local wet = (ok1 and swim == true) or (ok2 and dive == true)
+		if SPEAR.ask and SPEAR.rope > 0 then
+			SPEAR.choose(ped, dt, wet)
+		end
 		t_armed += dt
 		if wet then
 			armed = false
@@ -4778,6 +4905,7 @@ do
 		if t_probe >= 0.06 then
 			t_probe = 0
 			look(ped)
+			seek(ped)
 			if last_weapon == SPEAR.gun then
 				watch_spears(ped)
 				if clock - shot_at > 3 then
@@ -4844,17 +4972,18 @@ do
 			if s.dead_at == nil and is_dead(e) then
 				s.dead_at, s.x, s.y, s.z = clock, fx, fy, fz
 				hit_at = clock
-				if s.alive and clock - shot_at < 4 then
+				if s.alive and clock - shot_at < 30 then
 					SPEAR.not_lost()
 				end
-				s.roped = SPEAR.rope > 0 and s.alive and last_weapon == SPEAR.gun and d2 < SPEAR.shot * SPEAR.shot
+				s.hit = s.alive and last_weapon == SPEAR.gun and d2 < SPEAR.shot * SPEAR.shot
+				s.roped = s.hit == true and SPEAR.rope > 0 and not SPEAR.no_rope
 				note(string.format("%s died, %.1f m away%s, spears %s", s.species.en, math.sqrt(d2),
 					if s.roped then ", on the rope" else "", tostring((spears(ped)))))
 			end
 			if s.dead_at then
 				local reach = if s.roped then 60 else SPEAR.range
 				if e == spear.target and d2 < (reach + 0.7) ^ 2 then
-					best, best_d = e, -1 -- stay with the one already offered
+					best, best_d = e, -1
 				elseif d2 < reach * reach and d2 < best_d then
 					best, best_d = e, d2
 				end
@@ -4892,7 +5021,7 @@ type Shop = {
 	temp: boolean?, -- "Grill here": for now only, not saved
 	lid: string?, lid_t: number?, lid_failed: boolean?,
 	tx: number?, ty: number?, -- the grill's front looks at this point (where you stood)
-	lh: number?, -- the heading orient() gave the covered grill
+	lh: number?,
 	coal: string?, coal_t: number?, coal_at: { x: number, y: number, z: number }?,
 }
 local shops: { Shop } = {}
@@ -4964,7 +5093,7 @@ end
 
 -- Unseen at the guarded buyer? Watches for violence around it.
 do
-	local loud_at = -math.huge -- when there was violence last
+	local loud_at = -math.huge
 	local watching = false -- the game answered, so "unseen" can be trusted
 	local wait = 0.0
 	local gen = save_gen
@@ -4977,7 +5106,7 @@ do
 	buyer.update_stealth = function(ped: string, dt: number)
 		if save_gen ~= gen then
 			gen = save_gen
-			loud_at = -math.huge -- another save was loaded: nobody there knows you
+			loud_at = -math.huge
 		end
 		local place = nil
 		for _, s in SHOPS do
@@ -5116,7 +5245,7 @@ local function pick_fish(title: string, body: string, list: { Fish }, last_row: 
 		title = title,
 		body = fit(body),
 		options = rows,
-		on_cancel = on_back or on_leave, -- O: one menu back
+		on_cancel = on_back or on_leave,
 		on_select = function(index)
 			local f = shown[index]
 			if f ~= nil then
@@ -5337,8 +5466,8 @@ end
 type Action = { kind: string, ends: number, x: number, y: number, z: number, fish: { Fish }, start_at: number?, seconds: number, turned: boolean? }
 local action: Action? = nil
 local basket_menu: () -> ()
-local sick_at: number? = nil     -- when the nausea starts
-local sick_until: number? = nil  -- when it ends
+local sick_at: number? = nil
+local sick_until: number? = nil
 local vomited = false
 local raw_confirm_until = 0
 
@@ -5414,44 +5543,44 @@ local cook_scenario_heading: () -> number?
 
 local grill_show_stop: () -> ()
 local grill_show_update: () -> ()
-local grill_turn: (boolean) -> boolean -- turns the fish over; true = only ask if they can be turned
+local grill_turn: (boolean) -> boolean
 local spot_grills_update: (string) -> ()
 local spot_grill_remove: (Shop) -> ()
 do
 local GRILL_OPEN = "0xB60B26AE0328AAEC"  -- prop_am_bbq_08a (lid open) -- vise-validate: model-hash
 local GRILL_SHUT = "0xB966D8C6DBBAA916"  -- prop_am_bbq_08b (covered) -- vise-validate: model-hash
 local COAL_BAG = "0x7771A82575EA2ED3"    -- prop_am_charcoal_bbq_fireking_01a -- vise-validate: model-hash
-local FADE = 0.6                         -- seconds for the cover to come off / go back on
+local FADE = 0.6
 -- Which way is front (the knobs) on both grill models: +1 = their +Y. Headings are not
 -- worked out by formula any more (Tests 15-22 turned round and round): orient() tries
 -- the possible headings and keeps the one whose front really points at the target.
-local FRONT = -1 -- (Test 23: with +1 both grills showed you their back)
-local place_jason = false -- step Jason up to the open grill when it appears
+local FRONT = -1
+local place_jason = false
 local open_heading: number? = nil
 -- The cooking scenario ignores the heading it is given (Test 29: A/B/C all alike) and
 -- shifts Jason a bit to his right: so he steps in this far to his left of the middle.
-local JASON_SIDE = -0.1 -- (Test 31, standing straight: -0.45 was too far left)
+local JASON_SIDE = -0.1
 -- Jason's heading: the open grill's (whose -Y front looks at him, so he looks along its
 -- +Y) + JASON_TURN. Turning him to face the grill's middle skewed him (Test 28-30).
 local JASON_TURN = 0
-local GRILL_DIST = 0.6                   -- Jason stands this far in front (Grill Test 0.7: 1/4)
+local GRILL_DIST = 0.6
 local GRATE_Z = 0.95                     -- the grate, above the grill's foot
-local FISH_ROLL = { 0, math.pi / 2, math.pi / 2 } -- on its side (Grill Test 0.11: 1/3)
-local TURN_SECONDS = 0.42                -- how long one fish takes to turn over
-local TURN_GAP = 0.18                    -- the next one starts this much later
-local TURN_LIFT = 0.09                   -- metres it is lifted for that
-local GRILL_SHOW_MAX = 3                 -- fish on the grate at most
+local FISH_ROLL = { 0, math.pi / 2, math.pi / 2 }
+local TURN_SECONDS = 0.42
+local TURN_GAP = 0.18
+local TURN_LIFT = 0.09
+local GRILL_SHOW_MAX = 3
 -- shown on the grate: Yellowtail Snapper (Test 43; the mackerel was too long for three)
 local GRILL_FISH = "0x16F688DD327AB1AF" -- vise-validate: model-hash
 -- where they lie (grill frame; y > 0 = towards the back, z above the grate)
 -- A triangle as drawn in Test 38: one at the back in the middle, two in front left and
 -- right. (A mackerel was too long for it, Test 39-42: a shorter fish is shown.)
 local GRATE_SLOTS = {
-	{ x = 0, y = 0.1, z = 0, rz = math.pi / 2 },      -- back, middle (lay right in Test 38)
-	{ x = -0.2, y = -0.03, z = 0, rz = math.pi / 2 },  -- front left (Test 43: 4 cm more to the left)
-	{ x = 0.12, y = -0.03, z = 0, rz = math.pi / 2 },  -- front right
+	{ x = 0, y = 0.1, z = 0, rz = math.pi / 2 },
+	{ x = -0.2, y = -0.03, z = 0, rz = math.pi / 2 },
+	{ x = 0.12, y = -0.03, z = 0, rz = math.pi / 2 },
 }
-local GRILL_LOAD = 60.0                  -- the covered grill stands while you are this close
+local GRILL_LOAD = 60.0
 local NO_ONE = string.rep("\0", 16)
 
 type Show = {
@@ -5463,10 +5592,10 @@ type Show = {
 	twins: { [number]: string }, twin_t: number?, twin_n: number?, swapped: number?,
 	down: { [string]: number }, -- the side on the grate before turning
 	marks: { [string]: number }, -- which side of each fish has grill marks (1 or -1)
-	check_t: number?, tries: number?, -- after turning: do they really lie flat?
-	turned_n: number?, -- this many lie on their other side
-	swap: number?, swap_t: number?, -- this fish is replaced by a new one
-	turn_t: number?, -- since when the fish are being turned over
+	check_t: number?, tries: number?,
+	turned_n: number?,
+	swap: number?, swap_t: number?,
+	turn_t: number?,
 }
 local show: Show? = nil
 -- after grilling: the open grill fades out, the cover fades back in
@@ -5491,7 +5620,7 @@ local function remove(h: string?)
 		call("ENTITY::DETACH_ENTITY", "h,b,b->", h, false, false)
 		delete_entity(h)
 		if exists(h) then
-			delete_object(h) -- objects: the old grill stayed after a reload (Test 28)
+			delete_object(h)
 		end
 	end
 end
@@ -5551,7 +5680,7 @@ spot_grills_update = function(ped: string)
 			local d2 = (sp.x - px) ^ 2 + (sp.y - py) ^ 2
 			if d2 < GRILL_LOAD * GRILL_LOAD then
 				if sp.tx == nil then
-					sp.tx, sp.ty = px, py -- a fixed spot: it looks at where you come from
+					sp.tx, sp.ty = px, py
 				end
 				if sp.lid == nil and sp.lid_t == nil and not sp.lid_failed then
 					clear_leftovers(sp.x, sp.y, sp.z)
@@ -5634,7 +5763,7 @@ grill_show_start = function(ped: string, fish: { Fish }, spot: Shop?)
 end
 
 cook_scenario_heading = function(): number?
-	return nil -- (ignored by the scenario anyway)
+	return nil
 end
 
 grill_show_stop = function()
@@ -5979,7 +6108,7 @@ grill_show_update = function()
 			call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", g, true, true)
 			call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", g, w.x, w.y, w.z, false, false, false, 0.0)
 			call("OBJECT::PLACE_OBJECT_ON_GROUND_PROPERLY", "h,b,b->b", g, false, false)
-			open_heading = orient(g, w.tx, w.ty, FRONT) -- front to where Jason stands
+			open_heading = orient(g, w.tx, w.ty, FRONT)
 			call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", g, true)
 			local ped = player()
 			if place_jason and ped then
@@ -6133,7 +6262,7 @@ open_grill = function(spot: Shop)
 				pick_fish(spot.name, tr("which_grill"), table.clone(raw), tr("row_cancel"), function(f)
 					grill({ f })
 				end, nil, function()
-					open_grill(spot) -- O: back to the grill menu
+					open_grill(spot)
 				end)
 			elseif index == 2 then
 				grill({ raw[1] })
@@ -6234,7 +6363,7 @@ local function basket_eat_pick()
 		start_action(ped, "eat", EAT_SECONDS, { f }, SCENARIO_EAT)
 		log("eat from the basket: " .. name_of(f))
 	end, nil, function()
-		basket_menu() -- O: back to the basket menu
+		basket_menu()
 	end)
 end
 
@@ -6248,7 +6377,7 @@ local function basket_drop_pick()
 		notify(tr("mod_name"), tr("dropped", name_of(f)))
 		log("thrown away: " .. name_of(f))
 	end, nil, function()
-		basket_menu() -- O: back to the basket menu
+		basket_menu()
 	end)
 end
 
@@ -6517,7 +6646,7 @@ local function update_shops(ped: string)
 	end
 end
 
-local OWN_SPOT_RANGE = 10.0 -- at your own spot, L1 + up offers to remove it
+local OWN_SPOT_RANGE = 10.0
 
 remove_spot = function(spot: Shop)
 	if spot.prompt then
@@ -6535,7 +6664,7 @@ remove_spot = function(spot: Shop)
 	end
 	shops = keep
 	if spot.temp then
-		return -- quietly: it was only for now
+		return
 	end
 	save_own_spots()
 	notify(tr("mod_name"), if spot.kind == "cook" then tr("own_grill_removed") else tr("own_sell_removed"))
@@ -6660,7 +6789,7 @@ local function remove_own_spots()
 end
 
 local BASKET_SECONDS = 8
-local basket_hint: number? = nil -- open basket hint
+local basket_hint: number? = nil
 local basket_hint_until = 0
 
 local function show_basket()
@@ -6718,7 +6847,7 @@ local last_metric: boolean? = nil
 
 -- Re-labels everything that shows text after a language change.
 local function relabel_spots()
-	cooler_marker(nil, 0) -- comes back with the new text
+	cooler_marker(nil, 0)
 	for _, shop in shops do
 		if shop.own then
 			shop.name = own_name(shop.kind)
@@ -6765,7 +6894,7 @@ local function refresh_game_settings()
 end
 
 local shop_check = 0
-local settings_check = 2 -- check right away on the first tick
+local settings_check = 2
 local spot_hold = 0
 
 -- Basket hint on/off: a second press closes it again.
@@ -6783,6 +6912,7 @@ end
 
 vise.on_tick(function(dt: number)
 	clock += dt
+	SPEAR.tick_ms = vise.perf.now_ms()
 	GameUI.update()
 	update_pending_menu(dt)
 	sync_save()
@@ -6830,7 +6960,7 @@ vise.on_tick(function(dt: number)
 	if vise.input.pad_is_down(PAD_HOLD) and vise.input.pad_is_down(PAD_SPOT) then
 		spot_hold += dt
 		if spot_hold >= PAD_SPOT_SECONDS then
-			spot_hold = -math.huge -- only again after letting go
+			spot_hold = -math.huge
 			add_own_spot(ped)
 		end
 	else
