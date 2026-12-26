@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.2 – 2026-12-27
+
+- **Harpoon with or without the rope:** each time you put on the diving gear, two buttons ask. ✕ / A (keyboard Y) = with rope, ◯ / B (N) = without: swim to the fish and take it yourself, the spear comes back with it. Settings: `ask` and `ask_keys` in `SPEAR`
+- **Focus (L3 + R3) also marks the fish your spear is stuck in** when you dive without the rope, with name and distance. Spears that missed now show up to 150 m away
+- **Fixed: a hit in the middle of a school was sometimes taken for a miss**, so there was no rope and the mark was in the wrong place
+- **Fixed: buttons and marks stayed on the screen in the pause menu.** Everything the mod draws now disappears there
+- Tested with VISE 0.9.8 on VODKA 0.9.1
+
 ## 1.6.1 – 2026-12-26
 
 - **The fishing line no longer snaps at once** (reported by players): one short, strong pull was enough. Now it only snaps when you keep reeling for about 1.5 seconds above the limit, never in the first 3 seconds after the bite, and letting go helps right away. Leading the fish with the rod never counts, only reeling does. Works with stick, "hold to reel", keyboard and mouse

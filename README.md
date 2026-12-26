@@ -14,8 +14,9 @@ In the base game you can only throw your catch back. Fish Basket lets you keep i
 
 - **Your basket (6 fish):** Every fish you land goes into your basket, which Jason always has on him. Look at your catch as long as you like: a button at the fish says **✕ / A – Keep**, and **◯ / B** throws it back. Press **L1 + D-pad down** to keep it at once.
 - **Harpoon fishing:** A fish you hit with the harpoon now hangs on a **rope**. Press **✕ / A** (keyboard **E**) and it's pulled in, together with the spear, into your basket or cooler. Press **◯ / B** (**Q**) to let it go and get the spear back. The rope is 12 m long: swim away and the fish is dragged along. It works under water and from a boat.
+- **With or without the rope:** Each time you put on the diving gear, two buttons ask: **✕ / A** (**Y**) = with rope, **◯ / B** (**N**) = without. Without it you swim to the fish and take it yourself; the spear comes back with it.
 - **Weight by size:** A harpooned fish weighs what its size suggests, and about 1 in 15 is an extra heavy trophy.
-- **Find your spears:** Missed? Press **L3 + R3** (focus) and a light blue spear with the distance shows where it landed.
+- **Find your spears:** Missed? Press **L3 + R3** (focus) and a light blue spear with the distance shows where it landed. Without the rope, the fish your spear is stuck in is marked too.
 - **Cooler box for a big catch:** Once the basket is full, a cooler appears on the ground behind you and further catches go into it (20 fish). It stays where it is while you walk around and is saved with your story save. A marker on the map shows where it is.
 - **Cooler on the boat:** Out at sea the cooler stands on the deck of the boat you're on and rides along. While you dive it waits until you're out of the water. At a jetty it goes onto the jetty, not into the water.
 - **Carry the cooler:** At the cooler, press **Triangle / interact** and choose **Carry the cooler**: Jason picks it up with both hands, the game's own way. Put it down with **□ / X** (the game's "Put down") or **L1 + D-pad down**. Or choose **Fish into the basket** to move as many as fit.
@@ -63,6 +64,7 @@ Hold **L1 + D-pad up for 2 seconds** (keyboard: **Shift + Page Down**) to add yo
 |---|---|---|
 | Keep the catch | ✕ / A when the button shows, or L1 + D-pad down at once | E, or B at once |
 | Throw a catch back | ◯ / B | The game's own key |
+| Diving gear on: with rope / without rope | ✕ / A = with, ◯ / B = without | Y = with, N = without |
 | Pull in a harpooned fish | ✕ / A | E |
 | Let a harpooned fish go | ◯ / B | Q |
 | Show lost spears | L3 + R3 (focus) | The game's focus key |
@@ -132,7 +134,6 @@ The installer is a plain text PowerShell script (`Install-Patasnijak.ps1`) you c
 | Other runners built by AmericasLauncher | `%LOCALAPPDATA%\AmericasLauncher\sources\<runner>\target\release\scripts` |
 | VODKA (standalone) | `scripts` next to `vodka.exe` |
 | Runners with a `bin` folder | `bin\scripts` (next to the game's .exe, not next to the launcher) |
-| Runners with a `bin` folder | `bin\scripts` (next to the game's .exe, not next to the launcher) |
 | LarpCity / CNF-Larp | `Larp\bin\scripts` (next to `larp.exe`) |
 | Vesper | `vesper\scripts` |
 | ReVIctory / VIctory | `scripts` next to `revictory.exe` / `victory.exe` |
@@ -144,7 +145,7 @@ Tip: In Windows Explorer, turn on *View → File name extensions*. The file must
 
 > **AmericasLauncher and VODKA:** a VODKA update can empty the `scripts` folder, and Fish Basket is then gone. Copy your `scripts` folder before you update VODKA and put everything back afterwards. No copy? Install VISE again, then run `Install-Patasnijak.cmd`. Please don't save your game before the mod is back, or the fish in your basket and cooler are lost.
 
-**From 1.6.0:** run the installer, or replace `Patasnijak_FishBasket.luau`. If you set `LINE_SNAP = "off"` because the line kept snapping, you can now go back to `"normal"`.
+**From 1.6.1:** run the installer, or replace `Patasnijak_FishBasket.luau`.
 
 **From 1.6.0:** run the installer, or replace `Patasnijak_FishBasket.luau`. If you set `LINE_SNAP = "off"` because the line kept snapping, you can now go back to `"normal"`.
 
@@ -178,7 +179,7 @@ Open `Patasnijak_FishBasket.luau` in any text editor. The `SETTINGS` section at 
 - **Trunk keys:** `TRUNK_KEYS` (default D-pad right / Delete)
 - **Grilling:** `COOK_SECONDS` and `COOK_SECONDS_EXTRA`, `GRILL_SPACING` (distance between your own grill spots, default 1000 m)
 - **Look of the grill:** `GRILL_LOOK` with `smoke`, `marks` and `brown` (0 = off)
-- **Harpoon:** `SPEAR` with `rope` (length, 0 = no rope), `loose` (button to let go), `show_lost`, `trophy` and `keep_after` (seconds until the "Keep" button shows when you fish with the rod)
+- **Harpoon:** `SPEAR` with `rope` (length, 0 = never a rope), `ask` (`false` = no question, always with rope), `ask_keys` (its keys on the keyboard), `loose` (button to let go), `show_lost`, `trophy` and `keep_after` (seconds until the "Keep" button shows when you fish with the rod)
 - **Turning the fish:** `TURN_KEYS` (default ✕ / A and E), `TURN_BUTTON = "auto"`, `"X"` or `"A"`: the button that is shown
 - **The guarded buyer:** `GUARDED` with `bonus`, `unseen`, `range` and `reset`
 - **Weight unit:** `WEIGHT_UNIT = "auto"` (follows the game), `"lb"` or `"kg"`
@@ -187,8 +188,6 @@ Open `Patasnijak_FishBasket.luau` in any text editor. The `SETTINGS` section at 
 - **Prices:** `RARITY` base prices and `TROPHY_BONUS`
 - **Eating:** `HEAL_…`, `RAW_SICK_CHANCE` and `SICK_SECONDS`
 - **Snapping line:** `LINE_SNAP = "normal"`, `"easy"`, `"hard"` or `"off"`
-- **Tension bar:** `LINE_BAR = 0.78` is its height on the screen (0 = top, 1 = bottom), `false` = no bar, messages only
-- **Reeling keys:** `reel` in `SNAP_AFTER` (default Space and X): add your key if you reel in with another one. With an unknown key the line just never snaps
 - **Tension bar:** `LINE_BAR = 0.78` is its height on the screen (0 = top, 1 = bottom), `false` = no bar, messages only
 - **Reeling keys:** `reel` in `SNAP_AFTER` (default Space and X): add your key if you reel in with another one. With an unknown key the line just never snaps
 - **Glowing lure:** `LURE_GLOW = true` or `false`, plus `GLOW_SIZE`, `GLOW_PULSE`, `GLOW_DARK` and `GLOW_LIGHT`
@@ -215,7 +214,7 @@ Save the file and VISE reloads it.
 
 All lines from this mod in `vise.log` (next to your runner's .exe) start with `fish_basket:`. When you report a bug, please include those lines.
 
-- **No `fish_basket: Fish Basket 1.6.1 ready` line:** The file is in the wrong folder or has the wrong name, or VISE's Luau loader isn't installed.
+- **No `fish_basket: Fish Basket 1.6.2 ready` line:** The file is in the wrong folder or has the wrong name, or VISE's Luau loader isn't installed.
 - **No cooler appears:** It only comes once the basket is full (6 fish). `vise.log` says why (`fish_basket: cooler: …`).
 - **Where is my cooler?** After loading a save it stands where it stood when you saved. Look for "Your cooler" on the map.
 - **The cooler doesn't open:** Jason needs free hands, put the fishing rod (or weapon) away. While your line is in the water there is no prompt at the cooler.
