@@ -472,6 +472,7 @@ local STRINGS: { [string]: { en: string, de: string, es: string } } = {
 	cooler_transfer_to_basket = { en = "Fish moved to the basket: %d", de = "Fische in den Korb umgelagert: %d", es = "Peces trasladados a la cesta: %d" },
 	cooler_transfer_to_cooler = { en = "Fish moved to the cooler: %d", de = "Fische in die Kühlbox umgelagert: %d", es = "Peces trasladados a la nevera: %d" },
 	cooler_transfer_empty = { en = "The cooler is empty.", de = "Die Kühlbox ist leer.", es = "La nevera está vacía." },
+	row_cooler_view = { en = "View cooler contents", de = "Inhalt der Kühlbox ansehen", es = "Ver en la nevera" },
 	row_cooler_store_fish = { en = "To the cooler", de = "In die Kühlbox", es = "A la nevera" },
 	cooler_store_full = { en = "The cooler is full (%d/%d).", de = "Die Kühlbox ist voll (%d/%d).", es = "Nevera llena (%d/%d)." },
 	cooler_store_raw = { en = "No raw fish in the basket.", de = "Kein roher Fisch im Korb.", es = "No hay pescado crudo en la cesta." },
@@ -3679,7 +3680,11 @@ local function open_cooler_menu()
 		title = tr("cooler_title"),
 		body = fit(tr("cooler_menu_body", #c.fish, #basket, BASKET_SIZE)),
 		guarded = true,
-		options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cooler_store_fish"), tr("row_cancel") },
+		options = {
+			tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cooler_store_fish"),
+			{ text = tr("row_cooler_view"), enabled = #c.fish > 0 },
+			tr("row_cancel"),
+		},
 		on_select = function(index)
 			local cb = cooler
 			if cb == nil or cb ~= c or cb.mode ~= "ground" then
@@ -3689,6 +3694,8 @@ local function open_cooler_menu()
 				pick_up_cooler()
 			elseif index == 2 or index == 3 then
 				freshness.transfer(cb, index == 3)
+			elseif index == 4 and #cb.fish > 0 then
+				freshness.view_cooler(cb, 1)
 			end
 		end,
 	})
@@ -5115,6 +5122,40 @@ local function pick_fish(title: string, body: string, list: { Fish }, last_row: 
 	if not ok then
 		log("pick menu did not open: " .. tostring(err))
 	end
+end
+
+function freshness.view_cooler(box: CoolerBox, page: number)
+	if cooler ~= box or box.mode ~= "ground" or #box.fish == 0 then return end
+
+	local page_size = 8
+	local first = 1 + (page - 1) * page_size
+	local last = math.min(first + page_size - 1, #box.fish)
+	local rows: {any} = {}
+	for index = first, last do
+		table.insert(rows, { text = row_text(box.fish[index]), enabled = false })
+	end
+	local previous_row, next_row
+	if first > 1 then
+		table.insert(rows, tr("row_transfer_prev"))
+		previous_row = #rows
+	end
+	if last < #box.fish then
+		table.insert(rows, tr("row_transfer_next"))
+		next_row = #rows
+	end
+	table.insert(rows, tr("row_close"))
+	local ok, err = ask({
+		guarded = true,
+		options = rows,
+		on_select = function(row)
+			if row == previous_row then
+				freshness.view_cooler(box, page - 1)
+			elseif row == next_row then
+				freshness.view_cooler(box, page + 1)
+			end
+		end,
+	})
+	if not ok then log("cooler contents menu: " .. tostring(err)) end
 end
 
 function freshness.transfer(box: CoolerBox, to_cooler: boolean, page: number?)
@@ -6647,7 +6688,10 @@ do
 			end
 			return
 		end
-		if pending and not down[3] then finish("pick") end
+		if pending and not down[3] then
+			pending = false
+			if list.is_enabled(row) then finish("pick") end
+		end
 	end
 
 	function placement.update(dt: number): boolean
