@@ -470,8 +470,30 @@ local STRINGS: { [string]: { en: string, de: string, es: string } } = {
     cooler_carry_prompt = { en = "CARRY COOLER", de = "KÜHLBOX TRAGEN", es = "LLEVAR NEVERA" },
     cooler_prompt_menu = { en = "COOLER", de = "KÜHLBOX", es = "NEVERA" },
     cooler_menu_body = { en = "In the cooler: %d fish. Basket: %d of %d.", de = "In der Kühlbox: %d Fische. Im Korb: %d von %d.", es = "Peces en la nevera: %d. Cesta: %d de %d." },
+    fresh_damage = { en = "%d%% decay", de = "%d%% Verderb", es = "%d%% det." },
+    row_cooked = { en = "Grilled", de = "Gegrillt", es = "Asado" },
+    row_chilled = { en = "Cold", de = "Kalt", es = "Frío" },
+    fresh_new = { en = "Just caught", de = "Frisch gefangen", es = "Recién capturado" },
+    fresh_ok = { en = "Fresh", de = "Frisch", es = "Fresco" },
+    fresh_cold = { en = "Chilled", de = "Gekühlt", es = "Refrigerado" },
+    fresh_worn = { en = "Deteriorated", de = "Verdorben", es = "Deteriorado" },
+    fresh_rotten = { en = "Rotten", de = "Verfault", es = "Podrido" },
+    fresh_basket = { en = "Store in basket %d/%d", de = "In den Korb %d/%d", es = "Guardar en la cesta %d/%d" },
+    fresh_cooler = { en = "Store in cooler %d/%d", de = "In die Kühlbox %d/%d", es = "Guardar en la nevera %d/%d" },
+    fresh_relocate = { en = "Bring cooler here %d/%d", de = "Kühlbox hierher holen %d/%d", es = "Traer la nevera aquí %d/%d" },
+    fresh_no_place = { en = "The cooler cannot be set down here.", de = "Hier kann die Kühlbox nicht stehen.", es = "No se puede colocar la nevera aquí." },
     row_cooler_carry = { en = "Carry the cooler", de = "Kühlbox tragen", es = "Llevar la nevera" },
-    row_cooler_take_fish = { en = "Fish into the basket", de = "Fische in den Korb", es = "Pasar peces a la cesta" },
+    row_cooler_take_fish = { en = "To the basket", de = "In den Korb", es = "A la cesta" },
+    row_transfer_all = { en = "Move all", de = "Alle umlagern", es = "Pasar todos" },
+    row_transfer_next = { en = "Next page", de = "Nächste Seite", es = "Página siguiente" },
+    row_transfer_prev = { en = "Previous page", de = "Vorige Seite", es = "Página anterior" },
+    row_cooler_restore = { en = "Set down the cooler", de = "Kühlbox aufstellen", es = "Colocar nevera" },
+    cooler_transfer_to_basket = { en = "Fish moved to the basket: %d", de = "Fische in den Korb umgelagert: %d", es = "Peces trasladados a la cesta: %d" },
+    cooler_transfer_to_cooler = { en = "Fish moved to the cooler: %d", de = "Fische in die Kühlbox umgelagert: %d", es = "Peces trasladados a la nevera: %d" },
+    cooler_transfer_empty = { en = "The cooler is empty.", de = "Die Kühlbox ist leer.", es = "La nevera está vacía." },
+    row_cooler_store_fish = { en = "To the cooler", de = "In die Kühlbox", es = "A la nevera" },
+    cooler_store_full = { en = "The cooler is full (%d/%d).", de = "Die Kühlbox ist voll (%d/%d).", es = "Nevera llena (%d/%d)." },
+    cooler_store_raw = { en = "No raw fish in the basket.", de = "Kein roher Fisch im Korb.", es = "No hay pescado crudo en la cesta." },
     cooler_load_prompt = { en = "LOAD COOLER", de = "KÜHLBOX EINLADEN", es = "CARGAR NEVERA" },
     cooler_unload_prompt = { en = "TAKE OUT COOLER", de = "KÜHLBOX HERAUSNEHMEN", es = "SACAR NEVERA" },
     spear_mark = { en = "Spear", de = "Pfeil", es = "Arpón" }, -- where a lost one lies
@@ -539,7 +561,7 @@ for _, s in SPECIES do
     by_key[s.key] = s
 end
 
-type Fish = { key: string, grams: number, cooked: boolean? }
+type Fish = { key: string, grams: number, cooked: boolean?, age: number?, cold: boolean? }
 local basket: { Fish } = {}
 local earned = 0
 
@@ -689,6 +711,29 @@ local function size_of(s: Species, grams: number): number
     return math.clamp((grams / 1000 - s.min) / (s.max - s.min), 0, 1)
 end
 
+local freshness = {
+    interval = 0,
+    just_caught = 30 * 60,
+    deteriorated = 2 * 60 * 60,
+    rotten = 5 * 60 * 60,
+    cooler_rate = 1 / 8,
+}
+
+function freshness.status(f: Fish): (string, number, number)
+    local age = f.age or 0
+    local deterioration = math.clamp(math.floor(100 * age / freshness.rotten), 0, 100)
+    if age >= freshness.rotten then
+        return "fresh_rotten", 0, deterioration
+    end
+    if age >= freshness.deteriorated then
+        local remaining = (freshness.rotten - age) / (freshness.rotten - freshness.deteriorated)
+        return "fresh_worn", remaining, deterioration
+    end
+    local premium = 0.2 * math.max(0, 1 - age / freshness.just_caught)
+    local state = if f.cold then "fresh_cold" elseif premium > 0 then "fresh_new" else "fresh_ok"
+    return state, 1 + premium, deterioration
+end
+
 local function price_of(f: Fish): number
     local s = by_key[f.key]
     if s == nil then
@@ -699,7 +744,8 @@ local function price_of(f: Fish): number
     if size >= 0.9 then
         price *= TROPHY_BONUS
     end
-    return math.floor(price + 0.5)
+    local _, multiplier = freshness.status(f)
+    return math.floor(price * multiplier + 0.5)
 end
 
 local function kg(grams: number): string
@@ -788,10 +834,16 @@ local cooler_leave_world: () -> () = function() end
 local save_gen: number? = nil -- nil = story save storage not available
 local save_checked = false
 
+function freshness.append_age(parts: {string}, fish: Fish)
+    local age = math.floor((fish.age or 0) * 10 + 0.5)
+    if age > 0 then table.insert(parts, "&age," .. age) end
+end
+
 local function encode(): string
-    local parts = { "1", tostring(earned) }
+    local parts = { "1", tostring(earned), "&fresh2" }
     for _, f in basket do
         table.insert(parts, f.key .. ":" .. tostring(f.grams) .. (if f.cooked then ":c" else ""))
+        freshness.append_age(parts, f)
     end
     if SPEAR.no_rope then
         table.insert(parts, "&norope") -- older versions skip it
@@ -809,6 +861,7 @@ local function encode(): string
         end
         for _, f in c.fish do
             table.insert(parts, "~" .. f.key .. ":" .. tostring(f.grams))
+            freshness.append_age(parts, f)
         end
     end
     return table.concat(parts, ";")
@@ -828,7 +881,15 @@ local function decode(text: string?)
         return
     end
     earned = tonumber(fields[2]) or 0
+    local legacy_freshness = fields[3] ~= "&fresh2"
+    local last_fish: Fish? = nil
     for i = 3, #fields do
+        local age_value = string.match(fields[i], "^&age,(%d+)$")
+        if age_value and last_fish then
+            last_fish.age = math.clamp((tonumber(age_value) or 0) / 10, 0, freshness.rotten)
+        end
+        last_fish = nil
+        if age_value then continue end
         local cx, cy, cz, ch = string.match(fields[i], "^@([%-%d%.]+),([%-%d%.]+),([%-%d%.]+),([%-%d%.]+)$")
         if cx then
             cooler = {
@@ -858,18 +919,25 @@ local function decode(text: string?)
             end
             continue
         end
-        local ckey, cgrams = string.match(fields[i], "^~([%w_]+):(%d+)$")
+        local entry, tenths = string.match(fields[i], "^(.-)/(%d+)$")
+        local age = math.clamp((tonumber(tenths) or 0) / 10, 0, freshness.rotten)
+        if legacy_freshness and age >= 75 * 60 then age = freshness.rotten end
+        local ckey, cgrams = string.match(entry or fields[i], "^~([%w_]+):(%d+)$")
         if ckey then
             local c = cooler
             if c and by_key[ckey] and #c.fish < COOLER_SIZE then
-                table.insert(c.fish, { key = ckey, grams = tonumber(cgrams) :: number })
+                local fish = { key = ckey, grams = tonumber(cgrams) :: number, age = age, cold = true }
+                last_fish = fish
+                table.insert(c.fish, fish)
             end
             continue
         end
-        local key, grams, flag = string.match(fields[i], "^([%w_]+):(%d+):?(%a*)$")
+        local key, grams, flag = string.match(entry or fields[i], "^([%w_]+):(%d+):?(%a*)$")
         -- (a basket from 1.3 held up to 20: nothing is lost, it just takes no new fish until there is room)
         if key and by_key[key] and #basket < math.max(BASKET_SIZE, 40) then
-            table.insert(basket, { key = key, grams = tonumber(grams) :: number, cooked = flag == "c" or nil })
+            local fish = { key = key, grams = tonumber(grams) :: number, cooked = flag == "c" or nil, age = age }
+            last_fish = fish
+            table.insert(basket, fish)
         end
     end
 end
@@ -887,6 +955,27 @@ local function save()
 end
 
 -- Reads the basket on the first tick and after every save load.
+function freshness.tick(dt: number)
+    local dirty = cooler ~= nil
+    local function advance(f: Fish, rate: number)
+        if (f.age or 0) < freshness.rotten then
+            f.age = math.min(freshness.rotten, (f.age or 0) + dt * rate)
+            dirty = true
+        end
+    end
+    for _, f in basket do advance(f, 1) end
+    if cooler then
+        for _, f in cooler.fish do advance(f, freshness.cooler_rate) end
+    end
+    if dirty then
+        freshness.interval += dt
+        if freshness.interval >= 5 then
+            freshness.interval = 0
+            save()
+        end
+    end
+end
+
 local function sync_save()
     local ok, gen, payload = pcall(vise.gameui.save_get, SAVE_NAME)
     if ok and type(gen) == "number" then
@@ -1017,10 +1106,20 @@ end
 
 -- Short menu row text for a fish (stays the same for the same fish).
 local function row_text(f: Fish, price: number?): string
-    if f.cooked then
-        return string.format("%s %s", name_of(f), kg(f.grams))
+    local species = by_key[f.key]
+    local name = if species then species_name(species) else f.key
+    local _, _, percent = freshness.status(f)
+    local detail = if f.cooked then tr("row_cooked") else kg(f.grams)
+    local parts = { name, detail }
+    if price ~= nil then
+        table.insert(parts, "$" .. price)
     end
-    return string.format("%s %s $%d", name_of(f), kg(f.grams), price or price_of(f))
+    local condition = if percent == 100 then tr("fresh_rotten") else tr("fresh_damage", percent)
+    if f.cold and percent < 100 then
+        condition = tr("row_chilled") .. " " .. condition
+    end
+    table.insert(parts, condition)
+    return table.concat(parts, " · ")
 end
 
 -- ---------------------------------------------------------------------------
@@ -3042,98 +3141,80 @@ local function new_cooler(ped: string): CoolerBox?
 end
 
 -- Moves the cooler's fish into the basket, as many as fit. Returns how many.
-local function empty_cooler(c: CoolerBox, no_limit: boolean?): number
-    local moved = 0
-    while #c.fish > 0 and (no_limit or #basket < BASKET_SIZE) do
-        table.insert(basket, table.remove(c.fish, 1) :: Fish)
-        moved += 1
-    end
-    return moved
+local function take_cooler()
+    local box = cooler
+    if box then freshness.transfer(box, false) end
 end
 
-local function take_cooler()
-    local c = cooler
-    if c == nil then
-        return
+function freshness.cooler_near(ped: string, box: CoolerBox): boolean
+    local x, y, z = coords(ped)
+    if box.mode == "car" then
+        return box.car ~= nil and box.spot ~= nil and box.spot.boat == true and SPEAR.boat_of(ped) == box.car
     end
-    local moved = empty_cooler(c)
-    if #c.fish == 0 then
+    return box.mode == "ground" and x ~= nil and not box.dive
+        and dist2(box.x, box.y, box.z, x, y, z) <= COOLER_NEW_RANGE ^ 2
+end
+
+function freshness.cooler_for_catch(ped: string): CoolerBox?
+    local box = cooler
+    if box and #box.fish >= COOLER_SIZE then
+        notify(tr("cooler_title"), tr("cooler_full", COOLER_SIZE))
+        return nil
+    end
+    if box and freshness.cooler_near(ped, box) then return box end
+    if box and (box.mode == "taking" or box.mode == "carried") then
+        notify(tr("cooler_title"), tr("cooler_put_down_first"))
+        return nil
+    end
+    local at = new_cooler(ped)
+    if at == nil then
+        notify(tr("cooler_title"), tr("fresh_no_place"))
+        return nil
+    end
+    local ok, swimming = call("PED::IS_PED_SWIMMING", "h->b", ped)
+    if (ok and swimming) or (SPEAR.on_boat(ped) and not at.firm) then
+        at.dive = 0
+    end
+    if box then
+        at.fish = box.fish
         cooler_leave_world()
-        cooler = nil
-        notify(tr("cooler_title"), tr("cooler_taken", moved, #basket, BASKET_SIZE))
-    else
-        notify(tr("cooler_title"), tr("cooler_left", moved, #c.fish))
     end
-    log(string.format("cooler taken: %d fish into the basket, %d left in the box", moved, if cooler then #c.fish else 0))
-    save()
+    cooler = at
+    return at
+end
+
+function freshness.choose(ped: string, use_destination: (boolean) -> ())
+    if GameUI.is_menu_open() or menu_waiting() then return end
+    local box = cooler
+    local away = box ~= nil and not freshness.cooler_near(ped, box)
+    local ok, err = ask({
+        guarded = true,
+        options = {
+            tr("fresh_basket", #basket, BASKET_SIZE),
+            tr(if away then "fresh_relocate" else "fresh_cooler", if box then #box.fish else 0, COOLER_SIZE),
+            tr("row_cancel"),
+        },
+        on_select = function(row) use_destination(row == 2) end,
+    })
+    if not ok then log("catch destination menu: " .. tostring(err)) end
 end
 
 local function into_cooler(ped: string)
     local c = catch
-    if c == nil then
+    if c == nil then return end
+    local box = freshness.cooler_for_catch(ped)
+    if box == nil then return end
+    if box.dive or (box.spot and box.spot.boat) then
+        local fish = make_fish(c.species)
+        fish.cold = true
+        table.insert(box.fish, fish)
+        handled[c.entity] = clock
+        save()
+        end_catch()
+        delete_entity(c.entity)
+        release_catch(ped)
+        notify(tr("kept_title"), tr("cooler_in", describe(fish), #box.fish, COOLER_SIZE))
         return
-    end
-    -- 1.4: the basket comes first (Jason has it on him); the cooler is for when it is full
-    if #basket < BASKET_SIZE then
-        keep_fish()
-        return
-    end
-    local deck = cooler ~= nil and cooler.mode == "car" and cooler.spot ~= nil and cooler.spot.boat == true
-    if cooler and not deck and (cooler.mode == "car" or cooler.mode == "taking") then
-        -- the cooler is in the car (or just being taken): no room for this one
-        keep_fish()
-        return
-    end
-    local px, py, pz = coords(ped)
-    local box = cooler
-    local first = box == nil
-    local near = box ~= nil and not box.dive and px ~= nil
-        and dist2(box.x, box.y, box.z, px, py, pz) <= COOLER_NEW_RANGE * COOLER_NEW_RANGE
-    if deck or ((box == nil or box.mode == "ground") and not near and ((box and box.dive) or SPEAR.on_boat(ped))) then
-        -- out at sea: no box in the water; its fish are kept, and it comes once he is on land
-        if box == nil then
-            box = new_cooler(ped)
-        elseif not deck and box.dive == nil then
-            cooler_leave_world()
-        end
-        if box then
-            cooler = box
-            handled[c.entity] = clock
-            if #box.fish >= COOLER_SIZE then
-                notify(tr("cooler_title"), tr("cooler_full", COOLER_SIZE))
-                end_catch()
-                return
-            end
-            if not deck then
-                box.dive = box.dive or 0 -- (update_cooler puts it onto the boat)
-            end
-            local fish, weighed = make_fish(c.species)
-            table.insert(box.fish, fish)
-            save()
-            end_catch()
-            delete_entity(c.entity)
-            notify(tr("kept_title"), tr("cooler_in", SPEAR.brief(fish, weighed), #box.fish, COOLER_SIZE))
-            log("into the cooler at sea: " .. describe(fish) .. (if weighed then " (weighed)" else " (estimated)"))
-            return
-        end
-    end
-    if box and box.mode == "ground" and px and dist2(box.x, box.y, box.z, px, py, pz) > COOLER_NEW_RANGE * COOLER_NEW_RANGE then
-        -- caught somewhere else: the cooler (with its fish) comes along and stands behind you
-        cooler_leave_world()
-        local moved = new_cooler(ped)
-        if moved then
-            box.x, box.y, box.z, box.h = moved.x, moved.y, moved.z, moved.h
-        end
-        log(string.format("cooler from before moved here (%d fish)", #box.fish))
-    end
-    if box == nil then
-        box = new_cooler(ped)
-        if box == nil then
-            log("cooler: no place for the box; keeping the fish in the basket")
-            keep_fish()
-            return
-        end
-        cooler = box
     end
     local cb = box :: CoolerBox
     handled[c.entity] = clock
@@ -3143,6 +3224,7 @@ local function into_cooler(ped: string)
         return
     end
     local fish, weighed = make_fish(c.species)
+    fish.cold = true
     table.insert(cb.fish, fish)
     save()
     end_catch()
@@ -3172,10 +3254,7 @@ local function into_cooler(ped: string)
     else
         cb.release = true
     end
-    if first then
-        notify(tr("cooler_title"), tr("cooler_started", BASKET_SIZE), 3)
-    end
-    log("into the cooler: " .. describe(fish) .. (if weighed then " (weighed)" else " (estimated)"))
+    notify(tr("kept_title"), tr("cooler_in", SPEAR.brief(fish, weighed), #cb.fish, COOLER_SIZE))
 end
 
 local cooler_check = 0.0
@@ -3183,7 +3262,6 @@ local cooler_check = 0.0
 local pick_up_cooler: () -> ()
 local put_down_cooler: (string) -> ()
 local update_carry: (CoolerBox, string, number) -> ()
-local put_away_empty: () -> ()
 local allow_gestures: (string, boolean) -> ()
 local hands_full: (string) -> boolean
 local cooler_marker: (string?, number) -> () -- on the map; nil = remove it
@@ -3556,43 +3634,17 @@ on_box_found = function(c: CoolerBox)
 end
 
 -- An empty carried cooler: Jason puts it away (Test 8: he still held it after selling everything).
-put_away_empty = function()
-    local c = cooler
-    if c == nil or c.mode ~= "carried" or #c.fish > 0 then
-        return
-    end
-    local held = c.held
-    if held and exists(held) then
-        call("PED::DETACH_CARRIABLE_ENTITY", "h,b,b->", held, false, false)
-    end
-    forget_held(c)
-    cooler_leave_world()
-    cooler = nil
-    save()
-    log("cooler: empty, put away")
-end
-
 local carry_check = 0.0
 local car_seek = 0.0
 local car_saved_at: { x: number, y: number }? = nil
 
 -- The car with the cooler is gone (or not found after loading): the cooler and
 -- all its fish stand behind Jason instead.
-local function cooler_out_of_lost_car(c: CoolerBox, ped: string)
+local function cooler_out_of_lost_car(c: CoolerBox)
     cooler_leave_world()
-    local m = new_cooler(ped)
-    if m then
-        c.x, c.y, c.z, c.h = m.x, m.y, m.z, m.h
-    end
     c.mode, c.car, c.spot, c.car_wait = "ground", nil, nil, 0
-    local oks, swim = call("PED::IS_PED_SWIMMING", "h->b", ped)
-    if (oks and swim == true) or SPEAR.on_boat(ped) or SPEAR.indoors(ped) then
-        c.dive = 0 -- at sea: onto the boat he is on, or once he is on land
-        save()
-        return
-    end
     save()
-    notify(tr("cooler_title"), tr("cooler_car_gone", #c.fish))
+    log("cooler: vehicle unavailable, keeping its last saved position")
 end
 local near_car: string? = nil
 local unload_reach = false
@@ -3725,18 +3777,8 @@ update_carry = function(c: CoolerBox, ped: string, dt: number)
                 local same = if c.car_model then model_of(h) == c.car_model else true -- (a save from before: no model)
                 local hx, hy, hz = coords(h)
                 local here = hx ~= nil and dist2(c.x, c.y, c.z, hx, hy, hz) <= 10 * 10
-                if same or here then
+                if same and here then
                     found, how = h, "last driven"
-                    break
-                end
-            end
-        end
-        if found == nil and px and c.car_model then
-            -- the same model close to Jason (after loading, his car often stands next to him)
-            for _, flags in { 70, 127, 12294 } do
-                local ok, h = call("VEHICLE::GET_CLOSEST_VEHICLE", "v3,f32,u64,i32->h", px, py, pz, 25.0, "0x0000000000000000", flags)
-                if ok and is_entity(h) and exists(h) and model_of(h) == c.car_model then
-                    found, how = h, "same model nearby"
                     break
                 end
             end
@@ -3773,8 +3815,8 @@ update_carry = function(c: CoolerBox, ped: string, dt: number)
             c.car_wait = math.max(c.car_wait, 0) + 0.5
             if c.car_wait > 15 then
                 -- no car there: the cooler with all its fish stands behind Jason (none get lost)
-                cooler_out_of_lost_car(c, ped)
-                log(string.format("cooler: car from the save not found, the cooler (%d fish) is behind you", #c.fish))
+                cooler_out_of_lost_car(c)
+                log(string.format("cooler: car from the save not found, the cooler (%d fish) stays at the last vehicle position", #c.fish))
             end
         end
         return
@@ -3785,8 +3827,8 @@ update_carry = function(c: CoolerBox, ped: string, dt: number)
         if c.car_wait < 2 then
             return
         end
-        cooler_out_of_lost_car(c, ped)
-        log(string.format("cooler: the car is gone, the cooler (%d fish) is behind you", #c.fish))
+        cooler_out_of_lost_car(c)
+        log(string.format("cooler: the car is gone, the cooler (%d fish) stays at the last vehicle position", #c.fish))
         return
     end
     c.car_wait = 0
@@ -3869,28 +3911,17 @@ local function open_cooler_menu()
     local ok, err = ask({
         title = tr("cooler_title"),
         body = fit(tr("cooler_menu_body", #c.fish, #basket, BASKET_SIZE)),
-        guarded = true, options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cancel") },
+        guarded = true,
+        options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cooler_store_fish"), tr("row_cancel") },
         on_select = function(index)
             local cb = cooler
-            if cb == nil then
+            if cb == nil or cb ~= c or cb.mode ~= "ground" then
                 return
             end
             if index == 1 then
                 pick_up_cooler()
-            elseif index == 2 then
-                local moved = empty_cooler(cb)
-                if moved == 0 then
-                    notify(tr("cooler_title"), tr("full_body", BASKET_SIZE))
-                    return
-                end
-                notify(tr("cooler_title"), tr("cooler_to_basket", moved))
-                log(string.format("cooler: %d fish taken out into the basket", moved))
-                if #cb.fish == 0 then
-                    cooler_leave_world()
-                    cooler = nil
-                    log("cooler: empty, put away")
-                end
-                save()
+            elseif index == 2 or index == 3 then
+                freshness.transfer(cb, index == 3)
             end
         end,
     })
@@ -4035,10 +4066,7 @@ local function update_cooler(ped: string, dt: number)
             local okw, wet = call("ENTITY::IS_ENTITY_IN_WATER", "h->b", box)
             local _, _, bz = coords(box)
             if okw and wet == true and (c.dived or bz < -0.6) then
-                log(string.format("cooler: the box stands in the water (z %.1f), it comes to him", bz))
-                cooler_leave_world()
-                c.dive, c.dry, c.wet = -2, nil, nil
-                return
+                log(string.format("cooler: saved position is in water (z %.1f)", bz))
             end
         end
     end
@@ -4127,14 +4155,29 @@ local function update_cooler(ped: string, dt: number)
     end
 end
 
+function freshness.keep_catch(ped: string)
+    local chosen_catch = catch
+    if not chosen_catch then return end
+    freshness.choose(ped, function(use_cooler)
+        if catch ~= chosen_catch or not exists(chosen_catch.entity) then return end
+        if use_cooler then
+            into_cooler(ped)
+        elseif #basket < BASKET_SIZE then
+            keep_fish()
+        else
+            notify(tr("full_title"), tr("full_body", BASKET_SIZE))
+        end
+    end)
+end
+
 local function start_catch(entity: string, species: Species)
     local prompt, err = nil :: any, nil :: any
     if not SPEAR.drawn then -- VISE draws nothing: the game's own prompt instead of our button
-        prompt, err = GameUI.prompt_on(entity, if not COOLER then tr("prompt_keep") elseif #basket < BASKET_SIZE then tr("basket_put_prompt") else tr("cooler_put_prompt"), { x = 0, y = 0, z = 0.4 }, function()
+        prompt, err = GameUI.prompt_on(entity, tr("prompt_keep"), { x = 0, y = 0, z = 0.4 }, function()
         if COOLER then
             local ped = player()
             if ped then
-                into_cooler(ped)
+                freshness.keep_catch(ped)
             end
         else
             keep_fish()
@@ -4197,11 +4240,12 @@ local function update_catch(ped: string, dt: number)
         end
         show_button({ bx, by, bz + c.up }, tr("keep_label"))
     end
-    local pressed = offer
+    local pressed = not GameUI.is_menu_open() and not menu_waiting() and offer
         and (vise.input.pad_just_pressed(TURN_KEYS.pad) or vise.input.just_pressed(TURN_KEYS.key))
-    if pressed or vise.input.just_pressed(KEY_KEEP) or pad_combo(PAD_BASKET) then
+    if not GameUI.is_menu_open() and not menu_waiting()
+        and (pressed or vise.input.just_pressed(KEY_KEEP) or pad_combo(PAD_BASKET)) then
         if COOLER then
-            into_cooler(ped)
+            freshness.keep_catch(ped)
         else
             keep_fish()
         end
@@ -4221,8 +4265,9 @@ local function update_catch(ped: string, dt: number)
     end
     c.gone = if still_here then 0 else c.gone + dt
     -- not thrown back in time: into the cooler
-    if COOLER and RELEASE_SECONDS > 0 and still_here and c.age >= RELEASE_SECONDS then
-        into_cooler(ped)
+    if COOLER and RELEASE_SECONDS > 0 and still_here and c.age >= RELEASE_SECONDS and c.thrown == nil then
+        c.thrown = clock
+        freshness.keep_catch(ped)
         return
     end
     -- Wait as long as the fish is in hand; stop only once it is really gone.
@@ -4276,7 +4321,7 @@ do
     local shot_told, hit_at, hunt = -99.0, -99.0, 0
     local lost_shot = -99.0
     local shot_at = -99.0 -- when a spear was fired last
-    type Reel = { e: string, s: Seen, t: number, time: number, x: number, y: number, z: number }
+    type Reel = { e: string, s: Seen, use_cooler: boolean, t: number, time: number, x: number, y: number, z: number }
     local reel: Reel? = nil
     local last_n: number? = nil -- spears at the last look
     local paid_at = -99.0 -- when one was given back last
@@ -4297,43 +4342,6 @@ do
     end
 
     -- The cooler for a speared fish; nil and the reason when it can't go in
-    local function cooler_for(ped: string, only_look: boolean?): (CoolerBox?, string?)
-        local c = cooler
-        if not COOLER then
-            return nil, tr("full_body", BASKET_SIZE)
-        end
-        local on_deck = c ~= nil and c.mode == "car" and c.spot ~= nil and c.spot.boat == true
-        if c and c.mode ~= "ground" and not on_deck then
-            return nil, tr("spear_cooler_away")
-        end
-        if c and #c.fish >= COOLER_SIZE then
-            return nil, tr("spear_cooler_full")
-        end
-        if on_deck then
-            return c, nil
-        end
-        if only_look then
-            return c, nil
-        end
-        local px, py, pz = coords(ped)
-        local at = land or { x = px or 0, y = py, z = pz }
-        if c == nil then
-            c = new_cooler(ped)
-            if c == nil then
-                return nil, tr("full_body", BASKET_SIZE)
-            end
-            -- (saved at the last place on land, so it is never lost on the sea bed)
-            c.x, c.y, c.z, c.dive = at.x, at.y, at.z, 0
-            cooler = c
-            note("the cooler waits until he is out of the water")
-        elseif c.dive == nil and px and dist2(c.x, c.y, c.z, px, py, pz) > COOLER_KEEP_RANGE * COOLER_KEEP_RANGE then
-            cooler_leave_world()
-            c.x, c.y, c.z, c.dive = at.x, at.y, at.z, 0
-            note("the cooler from elsewhere comes along")
-        end
-        return c, nil
-    end
-
     local hand_hash = vise.joaat("skel_r_hand")
     if hand_hash >= 2147483648 then
         hand_hash -= 4294967296
@@ -4463,22 +4471,11 @@ do
     end
 
     -- Where the fish goes: the cooler, or nil for the basket. false = no room anywhere.
-    local function room_for(ped: string, only_look: boolean?): (boolean, CoolerBox?)
-        if #basket < BASKET_SIZE then
-            return true, nil
-        end
-        local box, why = cooler_for(ped, only_look)
-        if box == nil and why then
-            notify(tr("full_title"), why or "", 4)
-            note("no room, the fish stays")
-            return false, nil
-        end
-        return true, box
-    end
-
-    local function pocket(ped: string, e: string, s: Seen)
-        local ok, box = room_for(ped)
-        if not ok then
+    local function pocket(ped: string, e: string, s: Seen, use_cooler: boolean)
+        local box = if use_cooler then freshness.cooler_for_catch(ped) else nil
+        if (use_cooler and not box) or (not use_cooler and #basket >= BASKET_SIZE) then
+            if exists(e) then delete_entity(e) end
+            spear_back(ped, s)
             return
         end
         handled[e] = clock
@@ -4497,6 +4494,7 @@ do
             fish.grams = math.max(math.floor(kilos * 1000 + 0.5), 1)
         end
         if box then
+            fish.cold = true
             table.insert(box.fish, fish)
         else
             table.insert(basket, fish)
@@ -4516,19 +4514,17 @@ do
     end
 
     -- true = there was a speared fish to take
-    spear.take = function(): boolean
-        if reel then
-            return true
-        end
-        local e = spear.target
-        local s = if e then seen[e] else nil
-        local ped = player()
-        if e == nil or s == nil or ped == nil or catch ~= nil or not exists(e) then
-            return false
-        end
-        if not (room_for(ped, true)) then
-            s.told = true
-            return true
+    local function reel_to(ped: string, e: string, s: Seen, use_cooler: boolean)
+        if reel or seen[e] ~= s or not exists(e) then return end
+        if use_cooler then
+            local box = cooler
+            if box and #box.fish >= COOLER_SIZE then
+                notify(tr("cooler_title"), tr("cooler_full", COOLER_SIZE))
+                return
+            end
+        elseif #basket >= BASKET_SIZE then
+            notify(tr("full_title"), tr("full_body", BASKET_SIZE))
+            return
         end
         drop_prompt()
         seen[e] = nil
@@ -4537,13 +4533,13 @@ do
         local fx, fy, fz = coords(e)
         local hx, hy, hz = hand_of(ped)
         if fx == nil or hx == nil then
-            pocket(ped, e, s)
-            return true
+            pocket(ped, e, s, use_cooler)
+            return
         end
         local far = math.sqrt(dist2(fx, fy, fz, hx, hy, hz))
         call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", e, true, true)
         call("ENTITY::SET_ENTITY_COLLISION", "h,b,b->", e, false, false)
-        reel = { e = e, s = s, t = 0, time = math.clamp(far / SPEAR.speed, 0.35, 2.5), x = fx, y = fy, z = fz }
+        reel = { e = e, s = s, use_cooler = use_cooler, t = 0, time = math.clamp(far / SPEAR.speed, 0.35, 2.5), x = fx, y = fy, z = fz }
         local lo, hi = buffer.create(16), buffer.create(16)
         local m = model_of(e)
         if m and call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", m, lo, hi) then
@@ -4555,6 +4551,19 @@ do
             note(string.format("size of %s: %.2f x %.2f x %.2f m", s.species.en, w, l, h))
         end
         note(string.format("pulling in from %.1f m", far))
+    end
+
+    spear.take = function(): boolean
+        if reel then return true end
+        local e = spear.target
+        local s = if e then seen[e] else nil
+        local ped = player()
+        if e == nil or s == nil or ped == nil or catch ~= nil or not exists(e) then return false end
+        if COOLER then
+            freshness.choose(ped, function(use_cooler) reel_to(ped, e, s, use_cooler) end)
+        else
+            reel_to(ped, e, s, false)
+        end
         return true
     end
 
@@ -4569,7 +4578,7 @@ do
         local hx, hy, hz = hand_of(ped)
         if k >= 1 or hx == nil or not exists(r.e) then
             reel = nil
-            pocket(ped, r.e, r.s)
+            pocket(ped, r.e, r.s, r.use_cooler)
             return
         end
         k = k * k * (3 - 2 * k) -- starts and ends softly
@@ -5325,7 +5334,7 @@ local function sell_fish(list: { Fish }, what: string, quiet: boolean?): boolean
     for _, f in list do
         total += buyer_price(f)
     end
-    if #list == 0 then
+    if #list == 0 or total <= 0 then
         notify(tr("shop_title"), tr("nothing_to_sell"))
         return false
     end
@@ -5415,9 +5424,90 @@ local function pick_fish(title: string, body: string, list: { Fish }, last_row: 
     end
 end
 
+function freshness.transfer(box: CoolerBox, to_cooler: boolean, page: number?)
+    if cooler ~= box or box.mode ~= "ground" then return end
+    local source, destination = if to_cooler then basket else box.fish, if to_cooler then box.fish else basket
+    local limit = if to_cooler then COOLER_SIZE else BASKET_SIZE
+    local available: { Fish } = {}
+    for _, fish in source do
+        if not to_cooler or is_raw(fish) then table.insert(available, fish) end
+    end
+    if #available == 0 then
+        notify(tr("cooler_title"), tr(if to_cooler then "cooler_store_raw" else "cooler_transfer_empty"))
+        return
+    end
+    local function full()
+        local text = if to_cooler then tr("cooler_store_full", #destination, limit) else tr("full_body", limit)
+        notify(tr("cooler_title"), text)
+    end
+    if #destination >= limit then full() return end
+
+    local page_size = 8
+    local first = 1 + ((page or 1) - 1) * page_size
+    local last = math.min(first + page_size - 1, #available)
+    local rows = { tr("row_transfer_all") }
+    for index = first, last do
+        table.insert(rows, row_text(available[index]))
+    end
+    local previous_row, next_row
+    if first > 1 then
+        table.insert(rows, tr("row_transfer_prev"))
+        previous_row = #rows
+    end
+    if last < #available then
+        table.insert(rows, tr("row_transfer_next"))
+        next_row = #rows
+    end
+    table.insert(rows, tr("row_cancel"))
+
+    local ok, err = ask({
+        guarded = true, options = rows,
+        on_select = function(row)
+            if cooler ~= box or box.mode ~= "ground" then return end
+            local live_source = if to_cooler then basket else box.fish
+            local live_destination = if to_cooler then box.fish else basket
+            if source ~= live_source or destination ~= live_destination then return end
+            if row == previous_row or row == next_row then
+                freshness.transfer(box, to_cooler, (page or 1) + (if row == previous_row then -1 else 1))
+                return
+            end
+            if #destination >= limit then full() return end
+
+            local moved = 0
+            local function move(fish: Fish)
+                local index = table.find(source, fish)
+                if not index or (to_cooler and not is_raw(fish)) then return end
+                table.remove(source, index)
+                fish.cold = if to_cooler then true else nil
+                table.insert(destination, fish)
+                moved += 1
+            end
+            if row == 1 then
+                for _, fish in available do
+                    if #destination >= limit then break end
+                    move(fish)
+                end
+            else
+                local fish = available[first + row - 2]
+                if fish then move(fish) end
+            end
+            if moved > 0 then
+                save()
+                notify(tr("cooler_title"), tr(if to_cooler then "cooler_transfer_to_cooler" else "cooler_transfer_to_basket", moved))
+                log(string.format("cooler: %d fish moved %s", moved, if to_cooler then "into the cooler" else "into the basket"))
+            end
+        end,
+    })
+    if not ok then log("cooler transfer menu: " .. tostring(err)) end
+end
+
+function freshness.sellable(f: Fish): boolean
+    return is_raw(f) and (f.age or 0) < freshness.rotten
+end
+
 local function is_common(f: Fish): boolean
     local s = by_key[f.key]
-    return s ~= nil and s.rarity == 1 and is_raw(f)
+    return s ~= nil and s.rarity == 1 and freshness.sellable(f)
 end
 
 -- Sell single fish: the list opens again after each sale until you pick
@@ -5438,7 +5528,7 @@ local open_sell_menu: (Shop, string?) -> ()
 local open_shop: (Shop) -> ()
 
 local function open_sell_single(shop: Shop, last: string?)
-    local raw = fish_where(is_raw)
+    local raw = fish_where(freshness.sellable)
     if #raw == 0 then
         finish_sell_single()
         return
@@ -5465,7 +5555,7 @@ end
 
 -- The buyer's own menu for one source (basket or cooler).
 open_sell_menu = function(shop: Shop, before: string?)
-    local all_total, raw_count = source_value(is_raw)
+    local all_total, raw_count = source_value(freshness.sellable)
     if raw_count == 0 then
         if before then
             notify(shop.name, before)
@@ -5493,7 +5583,7 @@ open_sell_menu = function(shop: Shop, before: string?)
             if index == 1 then
                 open_sell_single(shop)
             elseif index == 2 then
-                sell(is_raw, tr("what_all"))
+                sell(freshness.sellable, tr("what_all"))
             elseif index == 3 then
                 sell(is_common, tr("what_common"))
             end
@@ -5550,9 +5640,9 @@ local function sell_both(shop: Shop)
     local count, total = 0, 0
     for _, from in { "basket", "cooler" } do
         sell_from = from
-        local list = fish_where(is_raw)
+        local list = fish_where(freshness.sellable)
         if #list > 0 then
-            local value = source_value(is_raw)
+            local value = source_value(freshness.sellable)
             if not sell_fish(list, tr("what_both"), true) then
                 break
             end
@@ -5574,9 +5664,14 @@ open_shop = function(shop: Shop)
     end
     sell_from = "basket"
     buyer.bonus = if shop.name == "Palmer Fisheries" then buyer.guarded_factor() else 1
-    local basket_total, basket_raw = source_value(is_raw)
+    local basket_total, basket_raw = source_value(freshness.sellable)
     local c = cooler
-    local in_cooler_count = if c then #c.fish else 0
+    local in_cooler_count = 0
+    if c then
+        for _, f in c.fish do
+            if freshness.sellable(f) then in_cooler_count += 1 end
+        end
+    end
     if basket_raw == 0 and in_cooler_count == 0 then
         notify(shop.name, if #basket == 0 then tr("shop_empty") else tr("shop_only_grilled"))
         return
@@ -6383,7 +6478,7 @@ end
 local function raw_fish_sorted(): { Fish }
     local list = {}
     for _, f in basket do
-        if is_raw(f) then
+        if freshness.sellable(f) then
             table.insert(list, f)
         end
     end
@@ -6472,7 +6567,7 @@ end
 local function pick_food(missing_pct: number): (Fish?, boolean)
     local cooked = {}
     for _, f in basket do
-        if f.cooked then
+        if f.cooked and (f.age or 0) < freshness.rotten then
             table.insert(cooked, f)
         end
     end
@@ -6549,6 +6644,10 @@ local function basket_eat_pick()
             notify(tr("eat_title"), tr("on_foot_only"))
             return
         end
+        if (f.age or 0) >= freshness.rotten then
+            notify(tr("eat_title"), tr("fresh_rotten"))
+            return
+        end
         raw_confirm_until = 0
         start_action(ped, "eat", EAT_SECONDS, { f }, SCENARIO_EAT)
         log("eat from the basket: " .. name_of(f))
@@ -6575,13 +6674,19 @@ basket_menu = function()
     if #basket == 0 or GameUI.is_menu_open() then
         return
     end
+    local rows = { tr("row_basket_eat"), tr("row_basket_drop") }
+    if COOLER and cooler == nil then table.insert(rows, tr("row_cooler_restore")) end
+    table.insert(rows, tr("row_close"))
     local ok, err = ask({
-        guarded = true, options = { tr("row_basket_eat"), tr("row_basket_drop"), tr("row_close") },
+        guarded = true, options = rows,
         on_select = function(index)
             if index == 1 then
                 basket_eat_pick()
             elseif index == 2 then
                 basket_drop_pick()
+            elseif index == 3 and COOLER and cooler == nil then
+                local ped = player()
+                if ped and on_foot(ped) and freshness.cooler_for_catch(ped) then save() end
             end
         end,
     })
@@ -6750,18 +6855,7 @@ local function return_to_cooler()
         if px == nil or (c.x - px) ^ 2 + (c.y - py) ^ 2 + (c.z - pz) ^ 2 > COOLER_NEAR_GRILL ^ 2 then
             return
         end
-        if #c.fish == 0 and #basket <= BASKET_SIZE then
-            cooler_leave_world()
-            cooler = nil
-            save()
-            log("cooler: empty, put away")
-            return
-        end
     elseif c.mode ~= "carried" then
-        return
-    end
-    if #c.fish == 0 and #basket <= BASKET_SIZE then
-        put_away_empty()
         return
     end
     local back = 0
@@ -6769,7 +6863,8 @@ local function return_to_cooler()
     while i >= 1 and #basket > BASKET_SIZE and #c.fish < COOLER_SIZE do
         local f = basket[i]
         if is_raw(f) then
-            table.insert(c.fish, { key = f.key, grams = f.grams })
+            f.cold = true
+            table.insert(c.fish, f)
             table.remove(basket, i)
             back += 1
         end
@@ -6870,6 +6965,7 @@ remove_spot = function(spot: Shop)
     save_own_spots()
     notify(tr("mod_name"), if spot.kind == "cook" then tr("own_grill_removed") else tr("own_sell_removed"))
 end
+
 
 do
     local list = require("list_menu_helpers")
@@ -7233,6 +7329,7 @@ vise.on_tick(function(dt: number)
     if ped == nil then
         return
     end
+    freshness.tick(dt)
     local menu_input = had_menu or GameUI.is_menu_open() or menu_waiting()
     if not menu_input then close_hint_on_cross() end
 

@@ -12,22 +12,22 @@ In the base game you can only throw your catch back. Fish Basket lets you keep i
 
 ## Features
 
-- **Your basket (6 fish):** Every fish you land goes into your basket, which Jason always has on him. Look at your catch as long as you like: a button at the fish says **✕ / A – Keep**, and **◯ / B** throws it back. Press **L1 + D-pad down** to keep it at once.
-- **Harpoon fishing:** A fish you hit with the harpoon now hangs on a **rope**. Press **✕ / A** (keyboard **E**) and it's pulled in, together with the spear, into your basket or cooler. Press **◯ / B** (**Q**) to let it go and get the spear back. The rope is 12 m long: swim away and the fish is dragged along. It works under water and from a boat.
+- **Your basket (6 fish):** When you keep a catch, choose the basket or the cooler. Look at your catch as long as you like: a button at the fish says **✕ / A – Keep**, and **◯ / B** throws it back. Press **L1 + D-pad down** to keep it at once.
+- **Harpoon fishing:** A fish you hit with the harpoon now hangs on a **rope**. Press **✕ / A** (keyboard **E**) and choose where to store it. The spear is returned when the catch is stored. Press **◯ / B** (**Q**) to let it go and get the spear back. The rope is 12 m long: swim away and the fish is dragged along. It works under water and from a boat.
 - **With or without the rope:** Each time you put on the diving gear, two buttons ask: **✕ / A** (**Y**) = with rope, **◯ / B** (**N**) = without. Without it you swim to the fish and take it yourself; the spear comes back with it.
 - **Weight by size:** A harpooned fish weighs what its size suggests, and about 1 in 15 is an extra heavy trophy.
 - **Find your spears:** Missed? Press **L3 + R3** (focus) and a light blue spear with the distance shows where it landed. Without the rope, the fish your spear is stuck in is marked too.
-- **Cooler box for a big catch:** Once the basket is full, a cooler appears on the ground behind you and further catches go into it (20 fish). It stays where it is while you walk around and is saved with your story save. A marker on the map shows where it is.
+- **Reusable cooler (20 fish):** Choose the cooler from your first catch. A cooler that is out of reach is brought over with its contents only when you choose to store a new catch in it. An empty cooler stays where you left it. Use **Set down the cooler** in the basket if an older save no longer has one.
 - **Cooler on the boat:** Out at sea the cooler stands on the deck of the boat you're on and rides along. While you dive it waits until you're out of the water. At a jetty it goes onto the jetty, not into the water.
-- **Carry the cooler:** At the cooler, press **Triangle / interact** and choose **Carry the cooler**: Jason picks it up with both hands, the game's own way. Put it down with **□ / X** (the game's "Put down") or **L1 + D-pad down**. Or choose **Fish into the basket** to move as many as fit.
-- **Load it into any car:** Open the trunk or tailgate, walk up with the cooler and press **D-pad right** (keyboard **Delete**) to load it. At the open trunk, D-pad right takes it out again. After loading a save the cooler is in your car again; if the car is gone, it stands behind you with all its fish.
+- **Carry the cooler:** At the cooler, press **Triangle / interact** and choose **Carry the cooler**: Jason picks it up with both hands, the game's own way. Put it down with **□ / X** (the game's "Put down") or **L1 + D-pad down**. Choose **To the basket** or **To the cooler** to move a single fish or all that fit. The cooler accepts raw fish.
+- **Load it into any car:** Open the trunk or tailgate, walk up with the cooler and press **D-pad right** (keyboard **Delete**) to load it. At the open trunk, D-pad right takes it out again. After loading a save the cooler is in your car again; if the car is unavailable, the cooler stays at its last saved position.
 - **Basket = eating and grilling, cooler = for selling:** You eat and grill only from the basket, and not while carrying the cooler. The cooler's fish are your stock to sell.
 - **Sell it:** Fish buyers show a "SELL FISH" prompt at the door. First choose where the fish come from: **the basket**, **the cooler** (carried, or standing within 15 m) or **both**. Then you can:
   - pick single fish,
   - sell everything,
   - or sell only the common ones.
 
-  Small fish pay little, big and rare fish pay a lot, and trophies get a bonus. The money goes straight into your wallet. An empty cooler is put away.
+  Small fish pay little, big and rare fish pay a lot, and trophies get a bonus. The money goes straight into your wallet.
 - **Grill it:** Grill spots have a covered gas grill with a bag of charcoal. Press **"START GRILL"**: the cover comes off, Jason stands at the grill and your fish lie on the grate while they cook. Grill one fish, the smallest, the biggest or all of them. Grilled fish can't be sold, it's for eating.
 - **Fire, smoke and turning the fish:** Embers and small flames flicker under the grate and smoke rises. A bit before half time a button appears over the grill: press **✕ / A** (keyboard **E**) and the fish turn over, browned and with grill marks. You don't have to, they get done either way.
 - **A buyer for the daring:** Palmer Fisheries is guarded, and they shoot. So it pays **25 % more**, and **50 % more** if you get there unseen and without violence. Peterson Fisheries across the water is the peaceful choice.
@@ -35,7 +35,7 @@ In the base game you can only throw your catch back. Fish Basket lets you keep i
 - **Eat it:** Press **L1 + D-pad left** to eat a fish and get health back. Bigger fish heal more. Or open the basket menu (**L1 + D-pad down** / **Page Down**) to eat a fish of your choice, even at full health, or throw one away.
 - **…or eat it raw:** Press twice to confirm. Raw fish heals less and usually makes you sick: the camera sways, your character throws up, and you lose a little health.
 - **Easy menus:** **◯ / B** goes one menu back. Messages are short and close with **✕ / A**.
-- **Saved with your game:** The basket and the cooler are stored in your story save.
+- **Saved with your game:** The basket and the cooler are stored in your story save, including the cooler position and each fish's decay.
 - **Clean map:** Fish buyers and grill spots only show on the map when they're nearby (600 m) and you're carrying raw fish.
 - **49 species:** From bluegill to bluefin tuna, in four rarities.
 - **Your own spots:** Add your own fish buyer or grill spot anywhere, for example at your favorite pier, and remove it again the same way.
@@ -43,6 +43,20 @@ In the base game you can only throw your catch back. Fish Basket lets you keep i
 - **Glowing lure (with Fish Scale):** While your lure is in the water, a small red dot pulses on it, and at night it casts a faint red light on the water. Spot the fish school in focus mode (L3 + R3), then steer your lure right into it. The dot hides behind your character, people, cars and walls.
 - **The line can snap (with Fish Scale):** While your lure is in the water, a bar shows the tension of your line: **green** = fine, **yellow** = careful, **red** = let go. Keep reeling in the red and the line snaps – the fish is gone. Stop reeling while the fish thrashes, reel in while it rests, and you land it. Leading the fish with the rod is safe. Difficulty: easy, normal, hard or off.
 - **Follows your game settings:** Text appears in English, German or Spanish depending on your game language, and weights show in pounds/ounces or kilograms depending on your unit setting. Both can be fixed in the settings.
+
+
+### Freshness
+
+The basket ages fish at the normal rate. The cooler slows decay to one eighth of that rate. The timer uses active play seconds. Transferring or grilling a fish preserves its accumulated decay.
+
+| Time equivalent in the basket | Sale multiplier |
+| --- | --- |
+| Freshly caught to 30 minutes | Slides from 120% to 100% |
+| 30 minutes to 2 hours | 100% |
+| 2 to 5 hours | Slides from 100% to 0% |
+| 5 hours | Rotten and unavailable for sale or consumption |
+
+A fish stored in the cooler from the start takes 16 active hours to start losing base value and 40 active hours to rot. The deterioration percentage shown in a fish list reflects its accumulated age and differs from the sale multiplier. Species rarity, size, trophy status and any buyer-specific bonus still affect the payout.
 
 ### Locations
 
@@ -244,4 +258,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Maintainer testing
 
-[Spanish localization](docs/testing-localization.md) · [Native menu selection](docs/testing-menus.md)
+[Spanish localization](docs/testing-localization.md) · [Native menu selection](docs/testing-menus.md) · [Cooler and freshness](docs/testing-cooler-and-freshness.md)
