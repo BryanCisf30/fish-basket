@@ -42,7 +42,7 @@ In the base game you can only throw your catch back. Fish Basket lets you keep i
 - **Real weight (with Fish Scale):** With the included plugin `Patasnijak_FishScale.asi`, every fish goes into the basket with the exact weight from the catch screen.
 - **Glowing lure (with Fish Scale):** While your lure is in the water, a small red dot pulses on it, and at night it casts a faint red light on the water. Spot the fish school in focus mode (L3 + R3), then steer your lure right into it. The dot hides behind your character, people, cars and walls.
 - **The line can snap (with Fish Scale):** While your lure is in the water, a bar shows the tension of your line: **green** = fine, **yellow** = careful, **red** = let go. Keep reeling in the red and the line snaps – the fish is gone. Stop reeling while the fish thrashes, reel in while it rests, and you land it. Leading the fish with the rod is safe. Difficulty: easy, normal, hard or off.
-- **Follows your game settings:** Text appears in English or German depending on your game language, and weights show in pounds/ounces or kilograms depending on your unit setting. Both can be fixed in the settings.
+- **Follows your game settings:** Text appears in English, German or Spanish depending on your game language, and weights show in pounds/ounces or kilograms depending on your unit setting. Both can be fixed in the settings.
 
 ### Locations
 
@@ -172,7 +172,8 @@ VISE itself is not touched.
 
 Open `Patasnijak_FishBasket.luau` in any text editor. The `SETTINGS` section at the top lets you change:
 
-- **Language:** `LANGUAGE = "auto"` (follows the game), `"en"` or `"de"`
+- **Español:** Deja `LANGUAGE = "auto"` para usar el idioma de GTA VI. Para mostrar siempre el mod en español, usa `LANGUAGE = "es"`. Las unidades de peso se configuran por separado.
+- **Language:** `LANGUAGE = "auto"` (follows the game, defaults to English for unsupported languages), `"en"`, `"de"` or `"es"`
 - **Keys:** `KEY_…` for the keyboard, `PAD_…` for the controller
 - **Basket size:** `BASKET_SIZE` (default 6)
 - **Cooler:** `COOLER = true/false`, `COOLER_CARRY = true/false` (false: the cooler's fish go into the basket like in 1.3), `RELEASE_SECONDS` (0 = wait for your button, 3 = keep the catch by itself after 3 seconds like before), `COOLER_SIZE` (default 20), `COOLER_BEHIND` (how far behind you it appears)
@@ -240,3 +241,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 [MIT](LICENSE) © 2026 Patasnijak. You may use, change and share this mod, as long as the copyright notice stays in.
+
+## Maintainer testing
+
+[Spanish localization](docs/testing-localization.md)

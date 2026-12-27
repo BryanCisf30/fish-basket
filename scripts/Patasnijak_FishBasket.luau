@@ -77,7 +77,7 @@ local GameUI = require("game_ui")
 -- SETTINGS
 -- ============================================================================
 
-local LANGUAGE = "auto"         -- "auto" = like the game, "en" = English, "de" = Deutsch
+local LANGUAGE = "auto"         -- "auto" = like the game, "en" = English, "de" = Deutsch, "es" = Español
 local KEY_KEEP = "B" -- K is already the camera in vise-mnk
 -- (VODKA uses F5 to F11 itself, so this mod stays away from the F keys)
 local KEY_BASKET = "PAGEDOWN"
@@ -183,10 +183,10 @@ local RAW_CONFIRM_SECONDS = 4   -- time window for the second press with raw fis
 
 -- Price = rarity base price x (0.5 .. 1.5 by size), trophies +20 %
 local RARITY = {
-	{ name = "Gewöhnlich", en = "Common", base = 20 },
-	{ name = "Ungewöhnlich", en = "Uncommon", base = 50 },
-	{ name = "Selten", en = "Rare", base = 120 },
-	{ name = "Legendär", en = "Legendary", base = 350 },
+	{ name = "Gewöhnlich", en = "Common", es = "Común", base = 20 },
+	{ name = "Ungewöhnlich", en = "Uncommon", es = "Poco común", base = 50 },
+	{ name = "Selten", en = "Rare", es = "Raro", base = 120 },
+	{ name = "Legendär", en = "Legendary", es = "Legendario", base = 350 },
 }
 local TROPHY_BONUS = 1.2
 local SIZE_SKEW = 1.7 -- > 1: small fish more common than big ones
@@ -273,60 +273,60 @@ local SCENARIO_EAT = 0xA399EA23   -- stand_eat_handheldfood
 local SCENARIO_VOMIT = 0x658FA5E4 -- kneel_vomit_drunk
 local SHAKE_DRUNK = 0x38208C89    -- DRUNK_SHAKE (camera sway)
 
--- Species: model hash (from vise-menu ped_catalog_data.hpp), name (German / English),
+-- Species: model hash (from vise-menu ped_catalog_data.hpp), name (German / English / Spanish),
 -- weight min/max in kg, rarity 1..4.
-type Species = { key: string, model: string, name: string, en: string, min: number, max: number, rarity: number }
+type Species = { key: string, model: string, name: string, en: string, es: string, min: number, max: number, rarity: number }
 
 local SPECIES: { Species } = {
-	{ key = "barracuda", model = "0x7F9C9A53448B095E", name = "Grosser Barrakuda", en = "Great Barracuda", min = 2, max = 25, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "bass_lm", model = "0x763AEC56FEF02612", name = "Forellenbarsch", en = "Largemouth Bass", min = 0.5, max = 5, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "bass_sr", model = "0x394D5729078711DB", name = "Felsenbarsch", en = "Rock Sea Bass", min = 0.3, max = 2, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "bass_st", model = "0x31A72D634EE06CFC", name = "Streifenbarsch", en = "Striped Bass", min = 1, max = 15, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "bluegill", model = "0x7EFE132328B8A025", name = "Blauer Sonnenbarsch", en = "Bluegill", min = 0.1, max = 0.6, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "koi", model = "0x7EB1764F767D6DB6", name = "Koi", en = "Koi", min = 1, max = 10, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "catfish", model = "0x7DB8AF74BA896E37", name = "Getüpfelter Gabelwels", en = "Channel Catfish", min = 1, max = 12, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "chubsucker", model = "0xF2ECFE4F3DADC788", name = "Seesauger", en = "Lake Chubsucker", min = 0.2, max = 1, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "cobia", model = "0x14DD6EE78894DBED", name = "Offiziersbarsch", en = "Cobia", min = 5, max = 40, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "damsel", model = "0xF91F69A1FA7E3482", name = "Gelbschwanz-Riffbarsch", en = "Yellowtail Damselfish", min = 0.05, max = 0.2, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "mahi", model = "0x7443A70527844EB4", name = "Goldmakrele", en = "Mahi-Mahi", min = 3, max = 25, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "drum", model = "0x590C4FEC573771A1", name = "Schwarzer Trommler", en = "Black Drum", min = 2, max = 30, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "eel", model = "0xA6DA38950FE0CD06", name = "Amerikanischer Aal", en = "American Eel", min = 0.5, max = 4, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "moray_g", model = "0x3483B991545EB8C3", name = "Grüne Muräne", en = "Green Moray", min = 3, max = 25, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "moray_s", model = "0xE07715A62483A78F", name = "Gefleckte Muräne", en = "Spotted Moray", min = 1, max = 6, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "salt", model = "0x9C2151090FF80B2A", name = "Salzfisch", en = "Salt Fish", min = 0.2, max = 1.5, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "sweet", model = "0x0B135E2D42816BCB", name = "Candyfisch", en = "Candy Fish", min = 0.2, max = 1.5, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "franken", model = "0x0D8BB09A64DBF5F9", name = "Schlangenkopffisch", en = "Northern Snakehead", min = 1, max = 8, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "gar", model = "0xB6E532E2CA5A44DB", name = "Florida-Knochenhecht", en = "Florida Gar", min = 1, max = 6, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "grouper_b", model = "0x6BF3296CA050F086", name = "Schwarzer Zackenbarsch", en = "Black Grouper", min = 5, max = 50, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "goliath", model = "0x5BA85D8A8C5DF8FF", name = "Goliath-Zackenbarsch", en = "Atlantic Goliath Grouper", min = 30, max = 300, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "grouper_t", model = "0xB6A3DAC55A48CBAF", name = "Tiger-Zackenbarsch", en = "Tiger Grouper", min = 2, max = 10, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "grunt", model = "0x20A01E0A3DFB74DF", name = "Blaustreifen-Grunzer", en = "Bluestriped Grunt", min = 0.2, max = 1, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "herring", model = "0xD2EB9FFBE65A59E4", name = "Fadenhering", en = "Atlantic Thread Herring", min = 0.05, max = 0.3, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "hogfish", model = "0xF9E6D0D00315F95F", name = "Schweinslippfisch", en = "Hogfish", min = 0.5, max = 8, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "amberjack", model = "0x5768F373FBEB1D09", name = "Grosse Bernsteinmakrele", en = "Greater Amberjack", min = 5, max = 60, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "lionfish", model = "0x43593B465A4CAEE5", name = "Rotfeuerfisch", en = "Red Lionfish", min = 0.2, max = 1.2, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "mackerel", model = "0xC70D3751ADB2F360", name = "Spanische Makrele", en = "Spanish Mackerel", min = 0.5, max = 5, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "parrot", model = "0x55583DCC6F7F4F4D", name = "Grüner Papageifisch", en = "Stoplight Parrotfish", min = 0.5, max = 2.5, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "permit", model = "0x8D8BB9C60CC63D76", name = "Pompano", en = "Permit", min = 2, max = 20, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "pickerel", model = "0x04739EA95782A9C9", name = "Rotflossen-Hecht", en = "Redfin Pickerel", min = 0.1, max = 0.5, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "porgy", model = "0x4B600D7CC43F914B", name = "Kleinkopf-Meerbrasse", en = "Littlehead Porgy", min = 0.2, max = 1, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "eagleray", model = "0x69013EA33CA9D767", name = "Gefleckter Adlerrochen", en = "Spotted Eagle Ray", min = 10, max = 150, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "sailfish", model = "0x04018E13211264C8", name = "Atlantischer Fächerfisch", en = "Atlantic Sailfish", min = 20, max = 60, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "blacktip", model = "0x3C01CDE11F3550CE", name = "Schwarzspitzenhai", en = "Blacktip Shark", min = 10, max = 60, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "bullshark", model = "0x849096680F879F41", name = "Bullenhai", en = "Bull Shark", min = 50, max = 230, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "hammer", model = "0x617DEE7EADF9B4E4", name = "Grosser Hammerhai", en = "Great Hammerhead", min = 100, max = 450, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "nurse", model = "0x4014084A72F4F532", name = "Ammenhai", en = "Nurse Shark", min = 30, max = 110, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "tiger", model = "0xCBA36F16F60127AB", name = "Tigerhai", en = "Tiger Shark", min = 100, max = 600, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "snapper_r", model = "0x150551C453EA7AF1", name = "Roter Schnapper", en = "Northern Red Snapper", min = 1, max = 12, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "snapper_y", model = "0x16F688DD327AB1AF", name = "Gelbschwanz-Schnapper", en = "Yellowtail Snapper", min = 0.3, max = 2.5, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "snook", model = "0x8B19306E7F81E808", name = "Snook", en = "Common Snook", min = 1, max = 20, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "spade", model = "0xC141C11066A12B8F", name = "Atlantischer Spatenfisch", en = "Atlantic Spadefish", min = 0.5, max = 6, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "stingray", model = "0x16D9C21E0562FBFB", name = "Atlantischer Stechrochen", en = "Atlantic Stingray", min = 0.5, max = 5, rarity = 2 }, -- vise-validate: model-hash
-	{ key = "sunfish", model = "0xA7CF530F0F0C474F", name = "Rotbrust-Sonnenbarsch", en = "Redbreast Sunfish", min = 0.1, max = 0.5, rarity = 1 }, -- vise-validate: model-hash
-	{ key = "sword", model = "0xA81503572F836490", name = "Schwertfisch", en = "Swordfish", min = 40, max = 300, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "tarpon", model = "0x00A7CA802D95CF65", name = "Atlantischer Tarpon", en = "Atlantic Tarpon", min = 10, max = 100, rarity = 3 }, -- vise-validate: model-hash
-	{ key = "bluefin", model = "0x60484B4C8192A3B9", name = "Blauflossen-Thun", en = "Bluefin Tuna", min = 50, max = 500, rarity = 4 }, -- vise-validate: model-hash
-	{ key = "yellowfin", model = "0xE3B9AC6FEE19E020", name = "Gelbflossen-Thun", en = "Yellowfin Tuna", min = 10, max = 100, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "barracuda", model = "0x7F9C9A53448B095E", name = "Grosser Barrakuda", en = "Great Barracuda", es = "Gran barracuda", min = 2, max = 25, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "bass_lm", model = "0x763AEC56FEF02612", name = "Forellenbarsch", en = "Largemouth Bass", es = "Lobina negra", min = 0.5, max = 5, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "bass_sr", model = "0x394D5729078711DB", name = "Felsenbarsch", en = "Rock Sea Bass", es = "Serrano de roca", min = 0.3, max = 2, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "bass_st", model = "0x31A72D634EE06CFC", name = "Streifenbarsch", en = "Striped Bass", es = "Lubina rayada", min = 1, max = 15, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "bluegill", model = "0x7EFE132328B8A025", name = "Blauer Sonnenbarsch", en = "Bluegill", es = "Pez sol de agallas azules", min = 0.1, max = 0.6, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "koi", model = "0x7EB1764F767D6DB6", name = "Koi", en = "Koi", es = "Carpa koi", min = 1, max = 10, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "catfish", model = "0x7DB8AF74BA896E37", name = "Getüpfelter Gabelwels", en = "Channel Catfish", es = "Bagre de canal", min = 1, max = 12, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "chubsucker", model = "0xF2ECFE4F3DADC788", name = "Seesauger", en = "Lake Chubsucker", es = "Matalote de lago", min = 0.2, max = 1, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "cobia", model = "0x14DD6EE78894DBED", name = "Offiziersbarsch", en = "Cobia", es = "Cobia", min = 5, max = 40, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "damsel", model = "0xF91F69A1FA7E3482", name = "Gelbschwanz-Riffbarsch", en = "Yellowtail Damselfish", es = "Damisela de cola amarilla", min = 0.05, max = 0.2, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "mahi", model = "0x7443A70527844EB4", name = "Goldmakrele", en = "Mahi-Mahi", es = "Dorado", min = 3, max = 25, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "drum", model = "0x590C4FEC573771A1", name = "Schwarzer Trommler", en = "Black Drum", es = "Corvina negra", min = 2, max = 30, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "eel", model = "0xA6DA38950FE0CD06", name = "Amerikanischer Aal", en = "American Eel", es = "Anguila americana", min = 0.5, max = 4, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "moray_g", model = "0x3483B991545EB8C3", name = "Grüne Muräne", en = "Green Moray", es = "Morena verde", min = 3, max = 25, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "moray_s", model = "0xE07715A62483A78F", name = "Gefleckte Muräne", en = "Spotted Moray", es = "Morena moteada", min = 1, max = 6, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "salt", model = "0x9C2151090FF80B2A", name = "Salzfisch", en = "Salt Fish", es = "Pez de agua salada", min = 0.2, max = 1.5, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "sweet", model = "0x0B135E2D42816BCB", name = "Candyfisch", en = "Candy Fish", es = "Pez caramelo", min = 0.2, max = 1.5, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "franken", model = "0x0D8BB09A64DBF5F9", name = "Schlangenkopffisch", en = "Northern Snakehead", es = "Cabeza de serpiente del norte", min = 1, max = 8, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "gar", model = "0xB6E532E2CA5A44DB", name = "Florida-Knochenhecht", en = "Florida Gar", es = "Pejelagarto de Florida", min = 1, max = 6, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "grouper_b", model = "0x6BF3296CA050F086", name = "Schwarzer Zackenbarsch", en = "Black Grouper", es = "Abadejo negro", min = 5, max = 50, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "goliath", model = "0x5BA85D8A8C5DF8FF", name = "Goliath-Zackenbarsch", en = "Atlantic Goliath Grouper", es = "Mero guasa del Atlántico", min = 30, max = 300, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "grouper_t", model = "0xB6A3DAC55A48CBAF", name = "Tiger-Zackenbarsch", en = "Tiger Grouper", es = "Mero tigre", min = 2, max = 10, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "grunt", model = "0x20A01E0A3DFB74DF", name = "Blaustreifen-Grunzer", en = "Bluestriped Grunt", es = "Ronco de rayas azules", min = 0.2, max = 1, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "herring", model = "0xD2EB9FFBE65A59E4", name = "Fadenhering", en = "Atlantic Thread Herring", es = "Sardina de hebra", min = 0.05, max = 0.3, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "hogfish", model = "0xF9E6D0D00315F95F", name = "Schweinslippfisch", en = "Hogfish", es = "Pez perro", min = 0.5, max = 8, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "amberjack", model = "0x5768F373FBEB1D09", name = "Grosse Bernsteinmakrele", en = "Greater Amberjack", es = "Pez limón", min = 5, max = 60, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "lionfish", model = "0x43593B465A4CAEE5", name = "Rotfeuerfisch", en = "Red Lionfish", es = "Pez león rojo", min = 0.2, max = 1.2, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "mackerel", model = "0xC70D3751ADB2F360", name = "Spanische Makrele", en = "Spanish Mackerel", es = "Sierra del Atlántico", min = 0.5, max = 5, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "parrot", model = "0x55583DCC6F7F4F4D", name = "Grüner Papageifisch", en = "Stoplight Parrotfish", es = "Pez loro semáforo", min = 0.5, max = 2.5, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "permit", model = "0x8D8BB9C60CC63D76", name = "Pompano", en = "Permit", es = "Pámpano de penacho", min = 2, max = 20, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "pickerel", model = "0x04739EA95782A9C9", name = "Rotflossen-Hecht", en = "Redfin Pickerel", es = "Lucio de aletas rojas", min = 0.1, max = 0.5, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "porgy", model = "0x4B600D7CC43F914B", name = "Kleinkopf-Meerbrasse", en = "Littlehead Porgy", es = "Sargo de cabeza pequeña", min = 0.2, max = 1, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "eagleray", model = "0x69013EA33CA9D767", name = "Gefleckter Adlerrochen", en = "Spotted Eagle Ray", es = "Raya águila moteada", min = 10, max = 150, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "sailfish", model = "0x04018E13211264C8", name = "Atlantischer Fächerfisch", en = "Atlantic Sailfish", es = "Pez vela del Atlántico", min = 20, max = 60, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "blacktip", model = "0x3C01CDE11F3550CE", name = "Schwarzspitzenhai", en = "Blacktip Shark", es = "Tiburón de puntas negras", min = 10, max = 60, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "bullshark", model = "0x849096680F879F41", name = "Bullenhai", en = "Bull Shark", es = "Tiburón toro", min = 50, max = 230, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "hammer", model = "0x617DEE7EADF9B4E4", name = "Grosser Hammerhai", en = "Great Hammerhead", es = "Gran tiburón martillo", min = 100, max = 450, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "nurse", model = "0x4014084A72F4F532", name = "Ammenhai", en = "Nurse Shark", es = "Tiburón nodriza", min = 30, max = 110, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "tiger", model = "0xCBA36F16F60127AB", name = "Tigerhai", en = "Tiger Shark", es = "Tiburón tigre", min = 100, max = 600, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "snapper_r", model = "0x150551C453EA7AF1", name = "Roter Schnapper", en = "Northern Red Snapper", es = "Pargo rojo del norte", min = 1, max = 12, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "snapper_y", model = "0x16F688DD327AB1AF", name = "Gelbschwanz-Schnapper", en = "Yellowtail Snapper", es = "Pargo de cola amarilla", min = 0.3, max = 2.5, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "snook", model = "0x8B19306E7F81E808", name = "Snook", en = "Common Snook", es = "Róbalo común", min = 1, max = 20, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "spade", model = "0xC141C11066A12B8F", name = "Atlantischer Spatenfisch", en = "Atlantic Spadefish", es = "Paguala del Atlántico", min = 0.5, max = 6, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "stingray", model = "0x16D9C21E0562FBFB", name = "Atlantischer Stechrochen", en = "Atlantic Stingray", es = "Raya látigo del Atlántico", min = 0.5, max = 5, rarity = 2 }, -- vise-validate: model-hash
+	{ key = "sunfish", model = "0xA7CF530F0F0C474F", name = "Rotbrust-Sonnenbarsch", en = "Redbreast Sunfish", es = "Pez sol de pecho rojo", min = 0.1, max = 0.5, rarity = 1 }, -- vise-validate: model-hash
+	{ key = "sword", model = "0xA81503572F836490", name = "Schwertfisch", en = "Swordfish", es = "Pez espada", min = 40, max = 300, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "tarpon", model = "0x00A7CA802D95CF65", name = "Atlantischer Tarpon", en = "Atlantic Tarpon", es = "Sábalo del Atlántico", min = 10, max = 100, rarity = 3 }, -- vise-validate: model-hash
+	{ key = "bluefin", model = "0x60484B4C8192A3B9", name = "Blauflossen-Thun", en = "Bluefin Tuna", es = "Atún rojo", min = 50, max = 500, rarity = 4 }, -- vise-validate: model-hash
+	{ key = "yellowfin", model = "0xE3B9AC6FEE19E020", name = "Gelbflossen-Thun", en = "Yellowfin Tuna", es = "Atún de aleta amarilla", min = 10, max = 100, rarity = 3 }, -- vise-validate: model-hash
 }
 
 -- ============================================================================
@@ -334,173 +334,173 @@ local SPECIES: { Species } = {
 -- ============================================================================
 
 -- In-game texts. The hint box takes no line breaks; keep menu rows short.
-local STRINGS: { [string]: { en: string, de: string } } = {
-	mod_name = { en = "Fish Basket", de = "Fischkorb" },
-	oz = { en = "%d oz", de = "%d Unze(n)" },
-	lb_oz = { en = "%d lb %d oz", de = "%d Pfund %d Unze(n)" },
-	grilled_name = { en = "%s (grilled)", de = "%s (gebraten)" },
-	trophy_tag = { en = " (trophy!)", de = " (Trophäe!)" },
-	trophy_short = { en = " (trophy)", de = " (Trophäe)" },
-	full_title = { en = "Basket full", de = "Fischkorb voll" },
-	full_body = { en = "Only %d fish fit in. Sell some first.", de = "Es passen nur %d Fische hinein. Verkauf zuerst welche." },
-	kept_title = { en = "Fish kept", de = "Fisch behalten" },
-	spear_cooler_full = { en = "Basket and cooler are full. Let the fish go to get your spear back.", de = "Korb und Kühlbox sind voll. Lass den Fisch los, dann kommt der Pfeil zurück." },
-	spear_cooler_away = { en = "The basket is full and your cooler is in the car. Let the fish go to get your spear back.", de = "Der Korb ist voll und deine Kühlbox ist im Auto. Lass den Fisch los, dann kommt der Pfeil zurück." },
-	cooler_in_boat = { en = "Your cooler with %d fish is on the boat.", de = "Deine Kühlbox mit %d Fischen steht im Boot." },
-	spear_cooler_wait = { en = "Your cooler with %d fish comes once you are on land.", de = "Deine Kühlbox mit %d Fischen kommt, sobald du an Land bist." },
-	spear_cooler_new = { en = "Your cooler with %d fish stands next to you.", de = "Deine Kühlbox mit %d Fischen steht bei dir." },
-	in_basket = { en = " · In basket: %d/%d", de = " · Im Korb: %d/%d" },
-	keep_label = { en = "Keep", de = "Behalten" }, -- beside the button over a catch
-	prompt_keep = { en = "KEEP FISH", de = "FISCH BEHALTEN" },
-	how_keep_pad = { en = "Interact or L1 + D-pad down", de = "Interagieren oder L1 + Steuerkreuz unten" },
-	how_keep_key = { en = "Interact or %s", de = "Interagieren oder %s" },
-	catch_body = { en = "%s: %s to keep it.", de = "%s: %s, um ihn zu behalten." },
-	wallet = { en = "Wallet: $%d", de = "Portemonnaie: $%d" },
-	wallet_unknown = { en = "Wallet: ?", de = "Portemonnaie: ?" },
-	own_sell = { en = "Your fish buyer", de = "Eigene Verkaufsstelle" },
-	own_cook = { en = "Your grill spot", de = "Eigener Grillplatz" },
-	shop_title = { en = "Fish buyer", de = "Fischhändler" },
-	nothing_to_sell = { en = "Nothing to sell.", de = "Nichts zu verkaufen." },
-	pay_failed = { en = "Payment failed right now. Try again in a moment.", de = "Bezahlung ging gerade nicht. Versuch es gleich nochmal." },
-	sold_body = { en = "%s: sold %d fish for $%d. Wallet: $%d · Left: %d", de = "%s: %d Fisch(e) für $%d verkauft. Portemonnaie: $%d · Übrig: %d" },
-	more_after = { en = " (%d more after that)", de = " (%d weitere danach)" },
-	which_sell = { en = "Which fish do you want to sell?", de = "Welchen Fisch verkaufen?" },
-	done = { en = "Done", de = "Fertig" },
-	what_single = { en = "Single", de = "Einzeln" },
-	what_all = { en = "All", de = "Alles" },
-	what_common = { en = "Common", de = "Gewöhnliche" },
-	sold_one = { en = "Sold %s for $%d", de = "%s für $%d verkauft" },
-	shop_empty = { en = "You have no fish on you. Come back when you have some.", de = "Du hast keine Fische dabei. Komm wieder, wenn du welche hast." },
-	shop_cooler_away = { en = "Your cooler is not here (%d fish). Bring it here.", de = "Deine Kühlbox steht nicht hier (%d Fische). Bring sie her." },
-	shop_cooler_in_car = { en = "Your cooler is in your car or boat (%d fish). Take it out and bring it here.", de = "Deine Kühlbox ist im Auto oder Boot (%d Fische). Hol sie raus und bring sie her." },
-	shop_no_cooler = { en = "You have no cooler with fish on you.", de = "Du hast keine Kühlbox mit Fischen dabei." },
-	shop_basket_empty = { en = "There are no raw fish in your basket.", de = "Im Korb sind keine rohen Fische." },
-	shop_stealth = { en = "Nobody saw you: pays %d%% more! ", de = "Niemand hat dich gesehen: zahlt %d %% mehr! " },
-	stealth_lost = { en = "You've been noticed: Palmer now pays only +%d%%", de = "Du bist aufgeflogen: Palmer zahlt nur noch +%d %%" },
-	shop_bonus = { en = "Pays %d%% more here. ", de = "Zahlt hier %d %% mehr. " },
-	shop_from_body = { en = "Basket: %d raw fish ($%d). Cooler: %d fish ($%d). %s", de = "Korb: %d rohe Fische ($%d). Kühlbox: %d Fische ($%d). %s" },
-	row_from_basket = { en = "Sell from the basket", de = "Aus dem Korb verkaufen" },
-	row_from_cooler = { en = "Sell from the cooler", de = "Aus der Kühlbox verkaufen" },
-	row_from_both = { en = "Sell all (basket and cooler)", de = "Alles verkaufen (Korb und Kühlbox)" },
-	what_both = { en = "Basket and cooler", de = "Korb und Kühlbox" },
-	shop_only_grilled = { en = "We don't buy grilled fish. That's for eating!", de = "Gebratenen Fisch kaufen wir nicht an. Der ist zum Essen da!" },
-	shop_body = { en = "Raw fish: %d for $%d. Common ones: %d for $%d. %s", de = "Rohe Fische: %d für $%d. Davon gewöhnlich: %d für $%d. %s" },
-	row_pick = { en = "Choose single fish", de = "Einzeln auswählen" },
-	row_sell_all = { en = "Sell all", de = "Alles verkaufen" },
-	row_sell_common = { en = "Sell common only", de = "Nur gewöhnliche verkaufen" },
-	row_cancel = { en = "Cancel", de = "Abbrechen" },
-	x_closes = { en = " (X closes)", de = " (X schliesst)" },
-	no_fish = { en = "You have no fish on you.", de = "Du hast keine Fische dabei." },
-	all_grilled = { en = "Every fish in your basket is already grilled.", de = "Alle Fische im Korb sind schon gebraten." },
-	grill_body = { en = "Raw fish in basket: %d. Smallest: %s. Biggest: %s.", de = "Rohe Fische im Korb: %d. Kleinster: %s. Grösster: %s." },
-	row_grill_small = { en = "Grill the smallest", de = "Kleinsten Fisch grillen" },
-	row_grill_big = { en = "Grill the biggest", de = "Grössten Fisch grillen" },
-	row_grill_all = { en = "Grill all", de = "Alle grillen" },
-	grill_title = { en = "Grilling", de = "Grillen" },
-	cooler_put_down_first = { en = "Put the cooler down first.", de = "Stell zuerst die Kühlbox ab." },
-	cooler_rod_line = { en = "Put the fishing rod away to open the cooler.", de = "Steck die Angelrute weg, um die Kühlbox zu öffnen." },
-	cooler_hands_line = { en = "You need free hands to open the cooler.", de = "Du brauchst freie Hände, um die Kühlbox zu öffnen." },
-	grill_rod_away = { en = "Put the fishing rod away first.", de = "Steck zuerst die Angelrute weg." },
-	grill_started = { en = "%d fish on the grill (%d s).", de = "%d Fisch(e) auf dem Grill (%d s)." },
-	which_grill = { en = "Which fish do you want to grill?", de = "Welchen Fisch grillen?" },
-	grill_done = { en = "Done: %d fish grilled. L1 + D-pad left (or %s) to eat one.", de = "Fertig: %d Fisch(e) gebraten. Mit L1 + Steuerkreuz links (oder %s) isst du einen." },
-	eat_title = { en = "Eating", de = "Essen" },
-	row_basket_eat = { en = "Eat a fish", de = "Fisch essen" },
-	row_basket_drop = { en = "Throw a fish away", de = "Fisch wegwerfen" },
-	row_close = { en = "Close", de = "Schliessen" },
-	which_eat = { en = "Which fish do you want to eat?", de = "Welchen Fisch essen?" },
-	which_drop = { en = "Which fish do you want to throw away?", de = "Welchen Fisch wegwerfen?" },
-	dropped = { en = "%s thrown away.", de = "%s weggeworfen." },
-	on_foot_only = { en = "You can only eat on foot.", de = "Das geht nur zu Fuss." },
-	full_health = { en = "Your health is full. Save the fish for later.", de = "Du bist bei voller Lebensenergie. Heb dir den Fisch auf." },
-	raw_title = { en = "Only raw fish", de = "Nur roher Fisch" },
-	raw_confirm = { en = "Press again to eat %s raw. You'll probably feel sick.", de = "Nochmal drücken, um %s roh zu essen. Dir wird wahrscheinlich übel." },
-	yum_title = { en = "Delicious!", de = "Lecker!" },
-	ate_grilled = { en = "Ate %s: +%d %% health.", de = "%s gegessen: +%d %% Lebensenergie." },
-	ate_raw_title = { en = "Eaten raw", de = "Roh gegessen" },
-	ate_raw = { en = "%s: +%d %% health. Hm, that tasted odd …", de = "%s: +%d %% Lebensenergie. Hm, schmeckt komisch …" },
-	grill_cancelled = { en = "Grilling cancelled", de = "Grillen abgebrochen" },
-	eat_cancelled = { en = "Eating cancelled", de = "Essen abgebrochen" },
-	not_on_foot = { en = "You're no longer on foot.", de = "Du bist nicht mehr zu Fuss." },
-	walked_from_grill = { en = "You walked away from the grill.", de = "Du bist vom Grill weggelaufen." },
-	walked_away = { en = "You walked away.", de = "Du bist weggelaufen." },
-	sick_title = { en = "You feel sick …", de = "Dir ist übel …" },
-	sick_body = { en = "That raw fish was not a good idea.", de = "Der rohe Fisch war keine gute Idee." },
-	better_title = { en = "Feeling better", de = "Geht wieder" },
-	better_body = { en = "The nausea is gone. Grill it next time!", de = "Die Übelkeit ist vorbei. Nächstes Mal lieber grillen!" },
-	prompt_grill = { en = "START GRILL", de = "GRILL STARTEN" },
-	prompt_sell = { en = "SELL FISH", de = "FISCH VERKAUFEN" },
-	blip_grill = { en = "Grill spot", de = "Grillplatz" },
-	blip_cooler = { en = "Your cooler", de = "Deine Kühlbox" },
-	blip_shop = { en = "Fish buyer", de = "Fischhändler" },
-	blip_guarded = { en = "Fish buyer (guarded, pays +%d%%, unseen +%d%%)", de = "Fischhändler (bewacht, zahlt +%d %%, ungesehen +%d %%)" },
-	own_title = { en = "Your own spot", de = "Eigener Ort" },
-	own_body = { en = "What should be here?", de = "Was soll hier sein?" },
-	row_own_sell = { en = "Fish buyer here", de = "Verkaufsstelle hier" },
-	row_own_grill = { en = "Grill spot here", de = "Grillplatz hier" },
-	row_grill_here = { en = "Grill here (just now)", de = "Hier grillen (nur jetzt)" },
-	temp_grill = { en = "Grill", de = "Grill" },
-	own_grill_added = { en = "You can grill fish here now.", de = "Hier kannst du jetzt Fische grillen." },
-	grill_too_close = { en = "The next grill (%s) is only %d m away. A new grill spot needs %d m.", de = "Der nächste Grill (%s) ist nur %d m entfernt. Ein neuer Grillplatz braucht %d m Abstand." },
-	own_sell_added = { en = "You can sell fish here now.", de = "Hier kannst du jetzt Fische verkaufen." },
-	own_here_sell = { en = "Your own fish buyer is here.", de = "Hier ist deine eigene Verkaufsstelle." },
-	own_here_grill = { en = "Your own grill spot is here.", de = "Hier ist dein eigener Grillplatz." },
-	row_own_remove = { en = "Remove this spot", de = "Diesen Ort entfernen" },
-	own_sell_removed = { en = "Your fish buyer here was removed.", de = "Deine Verkaufsstelle hier wurde entfernt." },
-	own_grill_removed = { en = "Your grill spot here was removed.", de = "Dein Grillplatz hier wurde entfernt." },
-	own_removed = { en = "Your own fish buyers and grill spots were removed.", de = "Eigene Verkaufsstellen und Grillplätze gelöscht." },
-	basket_empty = { en = "Empty (0/%d). Earned so far: $%d", de = "Leer (0/%d). Insgesamt verdient: $%d" },
-	basket_title = { en = "Fish Basket %d/%d · Value $%d", de = "Fischkorb %d/%d · Wert $%d" },
-	cooler_prompt = { en = "TAKE COOLER", de = "KÜHLBOX MITNEHMEN" },
-	cooler_put_prompt = { en = "INTO THE COOLER", de = "IN DIE KÜHLBOX" },
-	basket_put_prompt = { en = "INTO THE BASKET", de = "IN DEN KORB" },
-	draw_title = { en = "Fish Basket: drawing is off", de = "Fish Basket: Zeichnen ist aus" },
-	draw_off = { en = "Glowing lure, grill fire and smoke can't be shown. Close the game, run the Fish Basket installer, or add to vise.ini under [vise]: frame_gen_compat = off", de = "Leuchtköder, Grillfeuer und Rauch werden nicht angezeigt. Spiel beenden und den Fish-Basket-Installer starten, oder in vise.ini unter [vise]: frame_gen_compat = off" },
-	draw_no_file = { en = "A picture is missing in the scripts folder: %s. Copy it there or run the installer again.", de = "Im scripts-Ordner fehlt ein Bild: %s. Kopiere es dorthin oder starte den Installer nochmals." },
-	first_catch = { en = "%s is in your basket (%d of %d). Once it's full, a cooler appears behind you.", de = "%s ist im Korb (%d von %d). Ist er voll, erscheint hinter dir eine Kühlbox." },
-	cooler_started = { en = "Basket full (%d). Further catches go into the cooler.", de = "Korb voll (%d). Weitere Fänge kommen in die Kühlbox." },
-	cooler_catch = { en = "%s: Circle to throw it back.", de = "%s: Kreis zum Zurückwerfen." },
-	cooler_title = { en = "Cooler", de = "Kühlbox" },
-	cooler_in = { en = "%s · In the cooler: %d/%d", de = "%s · In der Kühlbox: %d/%d" },
-	cooler_full = { en = "The cooler is full (%d fish). This one won't end up on the grill today, throw it back.", de = "Die Kühlbox ist voll (%d Fische). Dieser landet heute nicht auf dem Grill, wirf ihn zurück." },
-	cooler_taken = { en = "%d fish from the cooler are now in your basket (%d/%d).", de = "%d Fische aus der Kühlbox sind jetzt im Korb (%d/%d)." },
-	cooler_left = { en = "%d fish from the cooler are in your basket; %d did not fit and stay in the box.", de = "%d Fische aus der Kühlbox sind im Korb; %d passten nicht hinein und bleiben in der Box." },
-	cooler_moved = { en = "Your cooler from before: %d fish went into the basket.", de = "Deine Kühlbox von vorhin: %d Fische sind in den Korb gekommen." },
-	cooler_count = { en = " · Cooler: %d", de = " · Kühlbox: %d" },
-	cooler_carry_prompt = { en = "CARRY COOLER", de = "KÜHLBOX TRAGEN" },
-	cooler_prompt_menu = { en = "COOLER", de = "KÜHLBOX" },
-	cooler_menu_body = { en = "In the cooler: %d fish. Basket: %d of %d.", de = "In der Kühlbox: %d Fische. Im Korb: %d von %d." },
-	row_cooler_carry = { en = "Carry the cooler", de = "Kühlbox tragen" },
-	row_cooler_take_fish = { en = "Fish into the basket", de = "Fische in den Korb" },
-	cooler_load_prompt = { en = "LOAD COOLER", de = "KÜHLBOX EINLADEN" },
-	cooler_unload_prompt = { en = "TAKE OUT COOLER", de = "KÜHLBOX HERAUSNEHMEN" },
-	spear_mark = { en = "Spear", de = "Pfeil" }, -- where a lost one lies
-	loose_label = { en = "Let go", de = "Loslassen" }, -- the second button there
-	rope_yes = { en = "With rope", de = "Mit Seil" }, -- the two buttons after putting on the diving gear
-	rope_no = { en = "Without rope", de = "Ohne Seil" },
-	rope_ask = { en = "Harpoon", de = "Harpune" },
-	rope_ask_text = { en = "Cross / A (Y): with rope. Circle / B (N): without rope.", de = "Kreuz / A (Y): mit Seil. Kreis / B (N): ohne Seil." },
-	spear_label = { en = "Take fish", de = "Fisch einholen" }, -- beside the button over a speared fish
-	turn_label = { en = "Turn over", de = "Wenden" }, -- beside the button over the grill
-	turn_line = { en = "Cross (or E): turn the fish over", de = "X (oder E): Fisch wenden" },
-	turn_lines = { en = "Cross (or E): turn the fish over", de = "X (oder E): Fische wenden" },
-	trunk_load_line = { en = "D-pad right (or Delete): load the cooler", de = "Steuerkreuz rechts (oder Entf): Kühlbox einladen" },
-	trunk_unload_line = { en = "D-pad right (or Delete): take out the cooler", de = "Steuerkreuz rechts (oder Entf): Kühlbox herausnehmen" },
-	cooler_no_trunk = { en = "This car has no trunk for the cooler.", de = "Dieses Auto hat keinen Kofferraum für die Kühlbox." },
-	cooler_car_gone = { en = "The car or boat with your cooler is gone. The cooler (%d fish) is now next to you.", de = "Das Auto oder Boot mit deiner Kühlbox ist weg. Die Kühlbox (%d Fische) steht jetzt bei dir." },
-	cooler_to_basket = { en = "%d fish from the cooler went into the basket.", de = "%d Fische aus der Kühlbox sind in den Korb gekommen." },
-	cooler_car_catch = { en = "Your cooler is in the car: %s went into the basket.", de = "Deine Kühlbox ist im Auto: %s ist in den Korb gekommen." },
-	line_tight = { en = "Line is tight! Stop reeling until the fish calms down.", de = "Schnur spannt! Hör auf einzuholen, bis sich der Fisch beruhigt." },
-	bar_ok = { en = "Line", de = "Schnur" },
-	bar_careful = { en = "Careful!", de = "Vorsicht!" },
-	bar_stop = { en = "Let go!", de = "Loslassen!" },
-	bar_snapped = { en = "Line snapped! The fish got away.", de = "Schnur gerissen! Der Fisch ist weg." },
-	line_snapped = { en = "Line snapped! The fish got away. Reel in and try again.", de = "Schnur gerissen! Der Fisch ist weg. Schnur einholen und nochmal versuchen." },
+local STRINGS: { [string]: { en: string, de: string, es: string } } = {
+	mod_name = { en = "Fish Basket", de = "Fischkorb", es = "Cesta de pesca" },
+	oz = { en = "%d oz", de = "%d Unze(n)", es = "%d oz" },
+	lb_oz = { en = "%d lb %d oz", de = "%d Pfund %d Unze(n)", es = "%d lb %d oz" },
+	grilled_name = { en = "%s (grilled)", de = "%s (gebraten)", es = "%s (a la parrilla)" },
+	trophy_tag = { en = " (trophy!)", de = " (Trophäe!)", es = " (¡trofeo!)" },
+	trophy_short = { en = " (trophy)", de = " (Trophäe)", es = " (trofeo)" },
+	full_title = { en = "Basket full", de = "Fischkorb voll", es = "Cesta llena" },
+	full_body = { en = "Only %d fish fit in. Sell some first.", de = "Es passen nur %d Fische hinein. Verkauf zuerst welche.", es = "Solo caben %d peces. Vende algunos primero." },
+	kept_title = { en = "Fish kept", de = "Fisch behalten", es = "Captura guardada" },
+	spear_cooler_full = { en = "Basket and cooler are full. Let the fish go to get your spear back.", de = "Korb und Kühlbox sind voll. Lass den Fisch los, dann kommt der Pfeil zurück.", es = "La cesta y la nevera están llenas. Suelta el pez para recuperar el arpón." },
+	spear_cooler_away = { en = "The basket is full and your cooler is in the car. Let the fish go to get your spear back.", de = "Der Korb ist voll und deine Kühlbox ist im Auto. Lass den Fisch los, dann kommt der Pfeil zurück.", es = "La cesta está llena y la nevera está en el vehículo. Suelta el pez para recuperar el arpón." },
+	cooler_in_boat = { en = "Your cooler with %d fish is on the boat.", de = "Deine Kühlbox mit %d Fischen steht im Boot.", es = "Tu nevera está en el barco. Peces dentro: %d." },
+	spear_cooler_wait = { en = "Your cooler with %d fish comes once you are on land.", de = "Deine Kühlbox mit %d Fischen kommt, sobald du an Land bist.", es = "La nevera aparecerá al llegar a tierra. Peces dentro: %d." },
+	spear_cooler_new = { en = "Your cooler with %d fish stands next to you.", de = "Deine Kühlbox mit %d Fischen steht bei dir.", es = "La nevera está a tu lado. Peces dentro: %d." },
+	in_basket = { en = " · In basket: %d/%d", de = " · Im Korb: %d/%d", es = " · Cesta: %d/%d" },
+	keep_label = { en = "Keep", de = "Behalten", es = "Guardar" }, -- beside the button over a catch
+	prompt_keep = { en = "KEEP FISH", de = "FISCH BEHALTEN", es = "GUARDAR PEZ" },
+	how_keep_pad = { en = "Interact or L1 + D-pad down", de = "Interagieren oder L1 + Steuerkreuz unten", es = "Interactuar o L1 + cruceta abajo" },
+	how_keep_key = { en = "Interact or %s", de = "Interagieren oder %s", es = "Interactuar o %s" },
+	catch_body = { en = "%s: %s to keep it.", de = "%s: %s, um ihn zu behalten.", es = "%s. Para guardar la captura, pulsa %s." },
+	wallet = { en = "Wallet: $%d", de = "Portemonnaie: $%d", es = "Efectivo: $%d" },
+	wallet_unknown = { en = "Wallet: ?", de = "Portemonnaie: ?", es = "Efectivo: ?" },
+	own_sell = { en = "Your fish buyer", de = "Eigene Verkaufsstelle", es = "Tu punto de venta" },
+	own_cook = { en = "Your grill spot", de = "Eigener Grillplatz", es = "Tu zona de parrilla" },
+	shop_title = { en = "Fish buyer", de = "Fischhändler", es = "Comprador de pescado" },
+	nothing_to_sell = { en = "Nothing to sell.", de = "Nichts zu verkaufen.", es = "No tienes pescado para vender." },
+	pay_failed = { en = "Payment failed right now. Try again in a moment.", de = "Bezahlung ging gerade nicht. Versuch es gleich nochmal.", es = "No se pudo cobrar. Inténtalo de nuevo en un momento." },
+	sold_body = { en = "%s: sold %d fish for $%d. Wallet: $%d · Left: %d", de = "%s: %d Fisch(e) für $%d verkauft. Portemonnaie: $%d · Übrig: %d", es = "%s. Vendidos: %d por $%d. Efectivo: $%d · Quedan: %d" },
+	more_after = { en = " (%d more after that)", de = " (%d weitere danach)", es = " (%d más)" },
+	which_sell = { en = "Which fish do you want to sell?", de = "Welchen Fisch verkaufen?", es = "¿Qué pescado quieres vender?" },
+	done = { en = "Done", de = "Fertig", es = "Listo" },
+	what_single = { en = "Single", de = "Einzeln", es = "Por unidad" },
+	what_all = { en = "All", de = "Alles", es = "Todo" },
+	what_common = { en = "Common", de = "Gewöhnliche", es = "Comunes" },
+	sold_one = { en = "Sold %s for $%d", de = "%s für $%d verkauft", es = "Venta de %s por $%d" },
+	shop_empty = { en = "You have no fish on you. Come back when you have some.", de = "Du hast keine Fische dabei. Komm wieder, wenn du welche hast.", es = "No llevas pescado. Vuelve cuando tengas algo que vender." },
+	shop_cooler_away = { en = "Your cooler is not here (%d fish). Bring it here.", de = "Deine Kühlbox steht nicht hier (%d Fische). Bring sie her.", es = "Tu nevera está lejos. Trae la nevera con tus capturas (%d)." },
+	shop_cooler_in_car = { en = "Your cooler is in your car or boat (%d fish). Take it out and bring it here.", de = "Deine Kühlbox ist im Auto oder Boot (%d Fische). Hol sie raus und bring sie her.", es = "La nevera está en el vehículo o el barco. Sácala y tráela aquí. Peces: %d." },
+	shop_no_cooler = { en = "You have no cooler with fish on you.", de = "Du hast keine Kühlbox mit Fischen dabei.", es = "No llevas una nevera con pescado." },
+	shop_basket_empty = { en = "There are no raw fish in your basket.", de = "Im Korb sind keine rohen Fische.", es = "No hay pescado crudo en la cesta." },
+	shop_stealth = { en = "Nobody saw you: pays %d%% more! ", de = "Niemand hat dich gesehen: zahlt %d %% mehr! ", es = "¡Nadie te vio! Te pagan un %d%% más. " },
+	stealth_lost = { en = "You've been noticed: Palmer now pays only +%d%%", de = "Du bist aufgeflogen: Palmer zahlt nur noch +%d %%", es = "Te han visto. Ahora Palmer solo paga un %d%% más." },
+	shop_bonus = { en = "Pays %d%% more here. ", de = "Zahlt hier %d %% mehr. ", es = "Aquí pagan un %d%% más. " },
+	shop_from_body = { en = "Basket: %d raw fish ($%d). Cooler: %d fish ($%d). %s", de = "Korb: %d rohe Fische ($%d). Kühlbox: %d Fische ($%d). %s", es = "Cesta: %d sin cocinar ($%d). Nevera: %d ($%d). %s" },
+	row_from_basket = { en = "Sell from the basket", de = "Aus dem Korb verkaufen", es = "Vender de la cesta" },
+	row_from_cooler = { en = "Sell from the cooler", de = "Aus der Kühlbox verkaufen", es = "Vender de la nevera" },
+	row_from_both = { en = "Sell all (basket and cooler)", de = "Alles verkaufen (Korb und Kühlbox)", es = "Vender todo (cesta y nevera)" },
+	what_both = { en = "Basket and cooler", de = "Korb und Kühlbox", es = "Cesta y nevera" },
+	shop_only_grilled = { en = "We don't buy grilled fish. That's for eating!", de = "Gebratenen Fisch kaufen wir nicht an. Der ist zum Essen da!", es = "No compramos pescado a la parrilla. ¡Ese es para comer!" },
+	shop_body = { en = "Raw fish: %d for $%d. Common ones: %d for $%d. %s", de = "Rohe Fische: %d für $%d. Davon gewöhnlich: %d für $%d. %s", es = "Sin cocinar: %d ($%d). Comunes: %d ($%d). %s" },
+	row_pick = { en = "Choose single fish", de = "Einzeln auswählen", es = "Elegir por unidad" },
+	row_sell_all = { en = "Sell all", de = "Alles verkaufen", es = "Vender todo" },
+	row_sell_common = { en = "Sell common only", de = "Nur gewöhnliche verkaufen", es = "Vender solo los comunes" },
+	row_cancel = { en = "Cancel", de = "Abbrechen", es = "Cancelar" },
+	x_closes = { en = " (X closes)", de = " (X schliesst)", es = " (X para cerrar)" },
+	no_fish = { en = "You have no fish on you.", de = "Du hast keine Fische dabei.", es = "No llevas pescado." },
+	all_grilled = { en = "Every fish in your basket is already grilled.", de = "Alle Fische im Korb sind schon gebraten.", es = "Ya cocinaste todo el pescado de la cesta." },
+	grill_body = { en = "Raw fish in basket: %d. Smallest: %s. Biggest: %s.", de = "Rohe Fische im Korb: %d. Kleinster: %s. Grösster: %s.", es = "Sin cocinar: %d. El más pequeño: %s. El más grande: %s." },
+	row_grill_small = { en = "Grill the smallest", de = "Kleinsten Fisch grillen", es = "Asar el más pequeño" },
+	row_grill_big = { en = "Grill the biggest", de = "Grössten Fisch grillen", es = "Asar el más grande" },
+	row_grill_all = { en = "Grill all", de = "Alle grillen", es = "Asar todo" },
+	grill_title = { en = "Grilling", de = "Grillen", es = "A la parrilla" },
+	cooler_put_down_first = { en = "Put the cooler down first.", de = "Stell zuerst die Kühlbox ab.", es = "Deja la nevera en el suelo primero." },
+	cooler_rod_line = { en = "Put the fishing rod away to open the cooler.", de = "Steck die Angelrute weg, um die Kühlbox zu öffnen.", es = "Guarda la caña para abrir la nevera." },
+	cooler_hands_line = { en = "You need free hands to open the cooler.", de = "Du brauchst freie Hände, um die Kühlbox zu öffnen.", es = "Necesitas las manos libres para abrir la nevera." },
+	grill_rod_away = { en = "Put the fishing rod away first.", de = "Steck zuerst die Angelrute weg.", es = "Guarda la caña primero." },
+	grill_started = { en = "%d fish on the grill (%d s).", de = "%d Fisch(e) auf dem Grill (%d s).", es = "En la parrilla: %d (%d s)." },
+	which_grill = { en = "Which fish do you want to grill?", de = "Welchen Fisch grillen?", es = "¿Qué pescado quieres asar?" },
+	grill_done = { en = "Done: %d fish grilled. L1 + D-pad left (or %s) to eat one.", de = "Fertig: %d Fisch(e) gebraten. Mit L1 + Steuerkreuz links (oder %s) isst du einen.", es = "Listo. Pescados asados: %d. Pulsa L1 + cruceta izquierda o %s para comer." },
+	eat_title = { en = "Eating", de = "Essen", es = "Comer" },
+	row_basket_eat = { en = "Eat a fish", de = "Fisch essen", es = "Comer pescado" },
+	row_basket_drop = { en = "Throw a fish away", de = "Fisch wegwerfen", es = "Tirar un pez" },
+	row_close = { en = "Close", de = "Schliessen", es = "Cerrar" },
+	which_eat = { en = "Which fish do you want to eat?", de = "Welchen Fisch essen?", es = "¿Qué pescado quieres comer?" },
+	which_drop = { en = "Which fish do you want to throw away?", de = "Welchen Fisch wegwerfen?", es = "¿Qué pez quieres tirar?" },
+	dropped = { en = "%s thrown away.", de = "%s weggeworfen.", es = "Has tirado esta captura: %s." },
+	on_foot_only = { en = "You can only eat on foot.", de = "Das geht nur zu Fuss.", es = "Solo puedes comer cuando vas a pie." },
+	full_health = { en = "Your health is full. Save the fish for later.", de = "Du bist bei voller Lebensenergie. Heb dir den Fisch auf.", es = "Tu salud está al máximo. Guarda el pescado para después." },
+	raw_title = { en = "Only raw fish", de = "Nur roher Fisch", es = "Solo queda pescado crudo" },
+	raw_confirm = { en = "Press again to eat %s raw. You'll probably feel sick.", de = "Nochmal drücken, um %s roh zu essen. Dir wird wahrscheinlich übel.", es = "Pulsa de nuevo para comer sin cocinar: %s. Es probable que te siente mal." },
+	yum_title = { en = "Delicious!", de = "Lecker!", es = "¡Delicioso!" },
+	ate_grilled = { en = "Ate %s: +%d %% health.", de = "%s gegessen: +%d %% Lebensenergie.", es = "Has comido %s. Salud: +%d%%." },
+	ate_raw_title = { en = "Eaten raw", de = "Roh gegessen", es = "Pescado crudo" },
+	ate_raw = { en = "%s: +%d %% health. Hm, that tasted odd …", de = "%s: +%d %% Lebensenergie. Hm, schmeckt komisch …", es = "%s. Salud: +%d%%. Mmm… sabía raro." },
+	grill_cancelled = { en = "Grilling cancelled", de = "Grillen abgebrochen", es = "Cocción cancelada" },
+	eat_cancelled = { en = "Eating cancelled", de = "Essen abgebrochen", es = "Comida cancelada" },
+	not_on_foot = { en = "You're no longer on foot.", de = "Du bist nicht mehr zu Fuss.", es = "Ya no vas a pie." },
+	walked_from_grill = { en = "You walked away from the grill.", de = "Du bist vom Grill weggelaufen.", es = "Te alejaste de la parrilla." },
+	walked_away = { en = "You walked away.", de = "Du bist weggelaufen.", es = "Te alejaste demasiado." },
+	sick_title = { en = "You feel sick …", de = "Dir ist übel …", es = "Tienes náuseas…" },
+	sick_body = { en = "That raw fish was not a good idea.", de = "Der rohe Fisch war keine gute Idee.", es = "Comer ese pescado crudo fue mala idea." },
+	better_title = { en = "Feeling better", de = "Geht wieder", es = "Ya te sientes mejor" },
+	better_body = { en = "The nausea is gone. Grill it next time!", de = "Die Übelkeit ist vorbei. Nächstes Mal lieber grillen!", es = "Ya no tienes náuseas. ¡La próxima vez, cocina el pescado!" },
+	prompt_grill = { en = "START GRILL", de = "GRILL STARTEN", es = "ENCENDER PARRILLA" },
+	prompt_sell = { en = "SELL FISH", de = "FISCH VERKAUFEN", es = "VENDER PESCADO" },
+	blip_grill = { en = "Grill spot", de = "Grillplatz", es = "Zona de parrilla" },
+	blip_cooler = { en = "Your cooler", de = "Deine Kühlbox", es = "Tu nevera" },
+	blip_shop = { en = "Fish buyer", de = "Fischhändler", es = "Comprador de pescado" },
+	blip_guarded = { en = "Fish buyer (guarded, pays +%d%%, unseen +%d%%)", de = "Fischhändler (bewacht, zahlt +%d %%, ungesehen +%d %%)", es = "Comprador vigilado (+%d%%, sin ser visto +%d%%)" },
+	own_title = { en = "Your own spot", de = "Eigener Ort", es = "Punto personalizado" },
+	own_body = { en = "What should be here?", de = "Was soll hier sein?", es = "¿Qué quieres colocar aquí?" },
+	row_own_sell = { en = "Fish buyer here", de = "Verkaufsstelle hier", es = "Punto de venta" },
+	row_own_grill = { en = "Grill spot here", de = "Grillplatz hier", es = "Zona de parrilla" },
+	row_grill_here = { en = "Grill here (just now)", de = "Hier grillen (nur jetzt)", es = "Asar aquí solo esta vez" },
+	temp_grill = { en = "Grill", de = "Grill", es = "Parrilla" },
+	own_grill_added = { en = "You can grill fish here now.", de = "Hier kannst du jetzt Fische grillen.", es = "Ya puedes asar pescado aquí." },
+	grill_too_close = { en = "The next grill (%s) is only %d m away. A new grill spot needs %d m.", de = "Der nächste Grill (%s) ist nur %d m entfernt. Ein neuer Grillplatz braucht %d m Abstand.", es = "La parrilla más cercana (%s) está a %d m. La distancia mínima es de %d m." },
+	own_sell_added = { en = "You can sell fish here now.", de = "Hier kannst du jetzt Fische verkaufen.", es = "Ya puedes vender pescado aquí." },
+	own_here_sell = { en = "Your own fish buyer is here.", de = "Hier ist deine eigene Verkaufsstelle.", es = "Aquí está tu punto de venta." },
+	own_here_grill = { en = "Your own grill spot is here.", de = "Hier ist dein eigener Grillplatz.", es = "Aquí está tu zona de parrilla." },
+	row_own_remove = { en = "Remove this spot", de = "Diesen Ort entfernen", es = "Eliminar este punto" },
+	own_sell_removed = { en = "Your fish buyer here was removed.", de = "Deine Verkaufsstelle hier wurde entfernt.", es = "Eliminaste este punto de venta." },
+	own_grill_removed = { en = "Your grill spot here was removed.", de = "Dein Grillplatz hier wurde entfernt.", es = "Eliminaste esta zona de parrilla." },
+	own_removed = { en = "Your own fish buyers and grill spots were removed.", de = "Eigene Verkaufsstellen und Grillplätze gelöscht.", es = "Eliminaste todos tus puntos de venta y zonas de parrilla." },
+	basket_empty = { en = "Empty (0/%d). Earned so far: $%d", de = "Leer (0/%d). Insgesamt verdient: $%d", es = "Cesta vacía (0/%d). Ganancias: $%d" },
+	basket_title = { en = "Fish Basket %d/%d · Value $%d", de = "Fischkorb %d/%d · Wert $%d", es = "Cesta de pesca %d/%d · Valor: $%d" },
+	cooler_prompt = { en = "TAKE COOLER", de = "KÜHLBOX MITNEHMEN", es = "RECOGER NEVERA" },
+	cooler_put_prompt = { en = "INTO THE COOLER", de = "IN DIE KÜHLBOX", es = "PASAR A LA NEVERA" },
+	basket_put_prompt = { en = "INTO THE BASKET", de = "IN DEN KORB", es = "PASAR A LA CESTA" },
+	draw_title = { en = "Fish Basket: drawing is off", de = "Fish Basket: Zeichnen ist aus", es = "Cesta de pesca: efectos desactivados" },
+	draw_off = { en = "Glowing lure, grill fire and smoke can't be shown. Close the game, run the Fish Basket installer, or add to vise.ini under [vise]: frame_gen_compat = off", de = "Leuchtköder, Grillfeuer und Rauch werden nicht angezeigt. Spiel beenden und den Fish-Basket-Installer starten, oder in vise.ini unter [vise]: frame_gen_compat = off", es = "No se ven el brillo del señuelo, el fuego ni el humo. Cierra el juego y ejecuta el instalador de Fish Basket o añade frame_gen_compat = off en [vise] de vise.ini." },
+	draw_no_file = { en = "A picture is missing in the scripts folder: %s. Copy it there or run the installer again.", de = "Im scripts-Ordner fehlt ein Bild: %s. Kopiere es dorthin oder starte den Installer nochmals.", es = "Falta una imagen en la carpeta scripts: %s. Cópiala allí o vuelve a ejecutar el instalador." },
+	first_catch = { en = "%s is in your basket (%d of %d). Once it's full, a cooler appears behind you.", de = "%s ist im Korb (%d von %d). Ist er voll, erscheint hinter dir eine Kühlbox.", es = "En la cesta: %s (%d de %d). Cuando se llene, aparecerá una nevera detrás de ti." },
+	cooler_started = { en = "Basket full (%d). Further catches go into the cooler.", de = "Korb voll (%d). Weitere Fänge kommen in die Kühlbox.", es = "Cesta llena (%d). Las próximas capturas irán a la nevera." },
+	cooler_catch = { en = "%s: Circle to throw it back.", de = "%s: Kreis zum Zurückwerfen.", es = "%s. Pulsa círculo para devolver el pez al agua." },
+	cooler_title = { en = "Cooler", de = "Kühlbox", es = "Nevera" },
+	cooler_in = { en = "%s · In the cooler: %d/%d", de = "%s · In der Kühlbox: %d/%d", es = "%s · Nevera: %d/%d" },
+	cooler_full = { en = "The cooler is full (%d fish). This one won't end up on the grill today, throw it back.", de = "Die Kühlbox ist voll (%d Fische). Dieser landet heute nicht auf dem Grill, wirf ihn zurück.", es = "La nevera está llena (%d). Devuelve este pez al agua." },
+	cooler_taken = { en = "%d fish from the cooler are now in your basket (%d/%d).", de = "%d Fische aus der Kühlbox sind jetzt im Korb (%d/%d).", es = "Pasaste %d peces de la nevera a la cesta (%d/%d)." },
+	cooler_left = { en = "%d fish from the cooler are in your basket; %d did not fit and stay in the box.", de = "%d Fische aus der Kühlbox sind im Korb; %d passten nicht hinein und bleiben in der Box.", es = "Pasaste %d peces a la cesta. En la nevera quedan %d por falta de espacio." },
+	cooler_moved = { en = "Your cooler from before: %d fish went into the basket.", de = "Deine Kühlbox von vorhin: %d Fische sind in den Korb gekommen.", es = "De tu nevera anterior pasaron %d peces a la cesta." },
+	cooler_count = { en = " · Cooler: %d", de = " · Kühlbox: %d", es = " · Nevera: %d" },
+	cooler_carry_prompt = { en = "CARRY COOLER", de = "KÜHLBOX TRAGEN", es = "LLEVAR NEVERA" },
+	cooler_prompt_menu = { en = "COOLER", de = "KÜHLBOX", es = "NEVERA" },
+	cooler_menu_body = { en = "In the cooler: %d fish. Basket: %d of %d.", de = "In der Kühlbox: %d Fische. Im Korb: %d von %d.", es = "Peces en la nevera: %d. Cesta: %d de %d." },
+	row_cooler_carry = { en = "Carry the cooler", de = "Kühlbox tragen", es = "Llevar la nevera" },
+	row_cooler_take_fish = { en = "Fish into the basket", de = "Fische in den Korb", es = "Pasar peces a la cesta" },
+	cooler_load_prompt = { en = "LOAD COOLER", de = "KÜHLBOX EINLADEN", es = "CARGAR NEVERA" },
+	cooler_unload_prompt = { en = "TAKE OUT COOLER", de = "KÜHLBOX HERAUSNEHMEN", es = "SACAR NEVERA" },
+	spear_mark = { en = "Spear", de = "Pfeil", es = "Arpón" }, -- where a lost one lies
+	loose_label = { en = "Let go", de = "Loslassen", es = "Soltar" }, -- the second button there
+	rope_yes = { en = "With rope", de = "Mit Seil", es = "Con cuerda" }, -- the two buttons after putting on the diving gear
+	rope_no = { en = "Without rope", de = "Ohne Seil", es = "Sin cuerda" },
+	rope_ask = { en = "Harpoon", de = "Harpune", es = "Arpón" },
+	rope_ask_text = { en = "Cross / A (Y): with rope. Circle / B (N): without rope.", de = "Kreuz / A (Y): mit Seil. Kreis / B (N): ohne Seil.", es = "Cruz / A (Y): con cuerda. Círculo / B (N): sin cuerda." },
+	spear_label = { en = "Take fish", de = "Fisch einholen", es = "Recoger pez" }, -- beside the button over a speared fish
+	turn_label = { en = "Turn over", de = "Wenden", es = "Dar la vuelta" }, -- beside the button over the grill
+	turn_line = { en = "Cross (or E): turn the fish over", de = "X (oder E): Fisch wenden", es = "Cruz (o E): dar la vuelta al pescado" },
+	turn_lines = { en = "Cross (or E): turn the fish over", de = "X (oder E): Fische wenden", es = "Cruz (o E): dar la vuelta al pescado" },
+	trunk_load_line = { en = "D-pad right (or Delete): load the cooler", de = "Steuerkreuz rechts (oder Entf): Kühlbox einladen", es = "Cruceta derecha (o Supr): cargar la nevera" },
+	trunk_unload_line = { en = "D-pad right (or Delete): take out the cooler", de = "Steuerkreuz rechts (oder Entf): Kühlbox herausnehmen", es = "Cruceta derecha (o Supr): sacar la nevera" },
+	cooler_no_trunk = { en = "This car has no trunk for the cooler.", de = "Dieses Auto hat keinen Kofferraum für die Kühlbox.", es = "Este vehículo no tiene maletero para la nevera." },
+	cooler_car_gone = { en = "The car or boat with your cooler is gone. The cooler (%d fish) is now next to you.", de = "Das Auto oder Boot mit deiner Kühlbox ist weg. Die Kühlbox (%d Fische) steht jetzt bei dir.", es = "El vehículo o barco ya no está. La nevera con tus capturas (%d) está a tu lado." },
+	cooler_to_basket = { en = "%d fish from the cooler went into the basket.", de = "%d Fische aus der Kühlbox sind in den Korb gekommen.", es = "Pasaste %d peces de la nevera a la cesta." },
+	cooler_car_catch = { en = "Your cooler is in the car: %s went into the basket.", de = "Deine Kühlbox ist im Auto: %s ist in den Korb gekommen.", es = "La nevera está en el vehículo. Guardaste en la cesta: %s." },
+	line_tight = { en = "Line is tight! Stop reeling until the fish calms down.", de = "Schnur spannt! Hör auf einzuholen, bis sich der Fisch beruhigt.", es = "¡Sedal tenso! Deja de recoger hasta que el pez se calme." },
+	bar_ok = { en = "Line", de = "Schnur", es = "Sedal" },
+	bar_careful = { en = "Careful!", de = "Vorsicht!", es = "¡Cuidado!" },
+	bar_stop = { en = "Let go!", de = "Loslassen!", es = "¡Afloja!" },
+	bar_snapped = { en = "Line snapped! The fish got away.", de = "Schnur gerissen! Der Fisch ist weg.", es = "¡Se rompió el sedal! El pez escapó." },
+	line_snapped = { en = "Line snapped! The fish got away. Reel in and try again.", de = "Schnur gerissen! Der Fisch ist weg. Schnur einholen und nochmal versuchen.", es = "¡Se rompió el sedal! El pez escapó. Recoge el sedal e inténtalo de nuevo." },
 }
 
 -- What the mod uses right now. With "auto" these follow the game's settings
 -- (read every few seconds, see refresh_game_settings); until then English / lb.
-local current_lang = if LANGUAGE == "de" then "de" else "en"
+local current_lang = if LANGUAGE == "es" then "es" elseif LANGUAGE == "de" then "de" else "en"
 local current_unit = if WEIGHT_UNIT == "kg" then "kg" else "lb"
 
 local function tr(key: string, ...: any): string
@@ -508,7 +508,7 @@ local function tr(key: string, ...: any): string
 	if entry == nil then
 		return key
 	end
-	local text = if current_lang == "de" then entry.de else entry.en
+	local text = if current_lang == "es" then entry.es elseif current_lang == "de" then entry.de else entry.en
 	if select("#", ...) == 0 then
 		return text
 	end
@@ -516,12 +516,12 @@ local function tr(key: string, ...: any): string
 end
 
 local function species_name(s: Species): string
-	return if current_lang == "de" then s.name else s.en
+	return if current_lang == "es" then s.es elseif current_lang == "de" then s.name else s.en
 end
 
 local function rarity_name(r: number): string
 	local entry = RARITY[r]
-	return if current_lang == "de" then entry.name else entry.en
+	return if current_lang == "es" then entry.es elseif current_lang == "de" then entry.name else entry.en
 end
 
 local VERSION = "1.6.2"
@@ -543,7 +543,6 @@ type Fish = { key: string, grams: number, cooked: boolean? }
 local basket: { Fish } = {}
 local earned = 0
 
--- true in the pause menu: the ticks stop there, but VISE goes on drawing
 SPEAR.stopped = function(): boolean
 	return vise.perf.now_ms() - SPEAR.tick_ms > 250
 end
@@ -552,7 +551,6 @@ local function log(msg: string)
 	vise.log("fish_basket: " .. msg)
 end
 
--- The game's hint box takes no line breaks and at most 255 bytes.
 local HINT_MAX = 255
 
 local function fit(text: string, max: number?): string
@@ -568,7 +566,6 @@ local function fit(text: string, max: number?): string
 	return string.sub(text, 1, cut) .. "…"
 end
 
--- Messages are short (1.4: they stayed too long and held Jason up) and X closes them.
 local NOTIFY_SECONDS = 3
 local last_hint: number? = nil
 
@@ -584,12 +581,10 @@ local function notify(title: string, body: string, seconds: number?, plain: bool
 	return id
 end
 
--- Closes a hint box early (type 7 = hint box).
 local function close_hint(id: number)
 	pcall(vise.native.call, "HUD::_CLEAR_MESSAGE_REQUEST", "i32,i32->", 7, id)
 end
 
--- X (Cross / A) closes the message that is showing
 local function close_hint_on_cross()
 	local id = last_hint
 	if id == nil then
@@ -601,10 +596,7 @@ local function close_hint_on_cross()
 	end
 end
 
--- Opens a game list menu; with MENU_INFO_BOX also the info box above it.
 type AskOpts = { title: string?, body: string?, options: { any }, on_select: (number, any) -> (), on_cancel: (() -> ())? }
--- A menu that opens right after a pick (X) in another one waits until X is let go:
--- opened at once, O did nothing there until the D-pad was pressed (Test 50).
 local ask: (AskOpts) -> (boolean, string?)
 local update_pending_menu: (number) -> ()
 local menu_waiting: () -> boolean
@@ -643,7 +635,6 @@ ask = function(opts: AskOpts): (boolean, string?)
 	return open_menu_now(opts)
 end
 
--- Every tick: opens a waiting menu once the buttons of the last one are let go.
 menu_waiting = function(): boolean
 	return pending_menu ~= nil
 end
@@ -711,7 +702,7 @@ local function kg(grams: number): string
 		then string.format("%.0f", grams / 1000)
 		elseif grams >= 1000 then string.format("%.1f", grams / 1000)
 		else string.format("%.2f", grams / 1000)
-	if current_lang == "de" then
+	if current_lang == "de" or current_lang == "es" then
 		text = (string.gsub(text, "%.", ","))
 	end
 	return text .. " kg"
@@ -753,10 +744,8 @@ local function basket_value(filter: ((Fish) -> boolean)?): (number, number)
 end
 
 -- ---------------------------------------------------------------------------
--- Saving: in the story save, otherwise in vise.storage
 -- ---------------------------------------------------------------------------
 
--- The cooler box: where it stands and what is in it (saved with the basket).
 type Shown = { e: string, slot: number, lay_at: number?, born: number, dead: boolean, fails: number, hide: boolean }
 type CoolerBox = {
 	x: number, y: number, z: number, h: number, fish: { Fish },
@@ -776,7 +765,6 @@ type CoolerBox = {
 	dive: number?,
 }
 local cooler: CoolerBox? = nil
--- set further down: takes the box and its fish out of the world (the data stays)
 local cooler_leave_world: () -> () = function() end
 
 local save_gen: number? = nil
@@ -877,7 +865,6 @@ local function save()
 	end
 end
 
--- Reads the basket on the first tick and after every save load.
 local function sync_save()
 	local ok, gen, payload = pcall(vise.gameui.save_get, SAVE_NAME)
 	if ok and type(gen) == "number" then
@@ -954,7 +941,6 @@ local function holds_rod(ped: string): boolean
 	return ok and w == FISHING_ROD
 end
 
--- A fish in the player's hand, else a fish right next to them while they hold the rod.
 local function fish_near(ped: string): (string?, Species?)
 	for _, native in { "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND", "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND" } do
 		local ok, h = call(native, "h->h", ped)
@@ -999,13 +985,11 @@ local function add_cash(delta: number): number
 	return if ok and type(balance) == "number" then balance else -1
 end
 
--- Wallet balance as text (adding 0 only reads it).
 local function wallet_text(): string
 	local balance = add_cash(0)
 	return if balance >= 0 then tr("wallet", balance) else tr("wallet_unknown")
 end
 
--- Short menu row text for a fish (stays the same for the same fish).
 local function row_text(f: Fish, price: number?): string
 	if f.cooked then
 		return string.format("%s %s", name_of(f), kg(f.grams))
@@ -1036,18 +1020,15 @@ local function end_catch()
 end
 
 -- ---------------------------------------------------------------------------
--- Real weight from Patasnijak_FishScale.asi (host event "fish_scale:weight")
 -- ---------------------------------------------------------------------------
 
 local GRAMS_PER = { lb = 453.59237, kg = 1000, oz = 28.349523125, g = 1 }
 
 type Reading = { grams: number, at: number, used: boolean }
 local reading: Reading? = nil
--- The last kept fish whose weight was rolled, in case its reading comes late.
 local last_rolled: Fish? = nil
 local last_rolled_at = -math.huge
 local scale_seen = false
--- After a snapped line no landed fish and no weight reading counts.
 local snap_block_until = -math.huge
 
 local function on_scale(payload: any)
@@ -1087,10 +1068,8 @@ end
 vise.events.on("fish_scale:weight", on_scale)
 
 -- ---------------------------------------------------------------------------
--- Line snaps (host events "fish_line:*" from Patasnijak_FishScale.asi 1.2.0+)
 -- ---------------------------------------------------------------------------
 
--- "<lo cell><hi cell>" as 32 hex digits -> 16-byte entity handle
 local function handle_from_hex(hex: any): string?
 	if type(hex) ~= "string" or #hex ~= 32 then
 		return nil
@@ -1118,7 +1097,6 @@ type Line = {
 }
 local line: Line? = nil
 
--- Line messages go to the subtitle line: the hint box would block the reel
 -- input while it is shown.
 local line_sub: number? = nil
 
@@ -1138,15 +1116,9 @@ local function clear_line_message()
 	end
 end
 
--- The tension bar. The tick fills in what to show, the HUD callback draws it. It goes by the
--- real time: in the pause menu the ticks stop and the bar has to go away.
 local bar: any = { on = -math.huge, drawn = -math.huge, level = 0.0, shown = 0.0, a = 0.0, text = "", snapped = -math.huge, reel = -math.huge, spin = 0.0, mx = 0.0, my = 0.0,
 	look_lr = vise.joaat("INPUT_LOOK_LR"), look_ud = vise.joaat("INPUT_LOOK_UD"), look = 0.0, wet = -math.huge }
 
--- Is he reeling in right now? A fighting fish pulls on the line too, and so does leading it
--- with the rod: neither must count. Controller: the right stick, but only while it turns
--- round and round, or Square / X (the game's "hold to reel"). Keyboard and mouse: Space or
--- X, or the mouse or I J K L round and round.
 function bar.reeling(dt: number): boolean
 	local i = vise.input
 	local x, y = i.pad_axis("RX"), i.pad_axis("RY")
@@ -1341,7 +1313,6 @@ vise.events.on("fish_line:tension", function(p: any)
 end)
 
 -- ---------------------------------------------------------------------------
--- Glowing lure (host event "fish_line:tackle" from Patasnijak_FishScale.asi 1.3.0+)
 -- ---------------------------------------------------------------------------
 
 local update_glow: (string, number) -> ()
@@ -1352,8 +1323,6 @@ local show_button: (({ number })?, string?) -> (boolean, boolean?) -- the button
 local fish_len: { [string]: number } = {} -- how long each fish on the grate lies there, by its bones
 local check_drawing: () -> () -- tells the player when the dot and the fire can't be drawn
 do
--- Nobody should wonder why the dot or the fire is missing. VISE never calls the HUD function
--- while drawing is off (frame generation, or enable_overlay = false).
 local DRAW_WAIT = 5.0
 local hud_alive = false
 local draw_wanted = 0.0
@@ -1411,7 +1380,6 @@ end
 local lure: string? = nil
 local lure_seen = false
 local glow_t = 0.0
--- what the HUD draws this frame: 0..1 screen position, pixel size, alpha
 local glow_x: number? = nil
 local glow_y = 0.0
 local glow_px = 0.0
@@ -1458,8 +1426,6 @@ local function to_screen(x: number, y: number, z: number): (number?, number?)
 end
 SPEAR.to_screen = to_screen
 
--- Is something solid (a person, a car, a building) between the camera and the lure?
--- The dot is drawn on top of the picture, so without this it shows through Jason.
 local function lure_hidden(h: string, x: number, y: number, z: number, gap: number?): boolean
 	local ok, cx, cy, cz = call("CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3")
 	if not ok or type(cx) ~= "number" then
@@ -1483,7 +1449,6 @@ local function lure_hidden(h: string, x: number, y: number, z: number, gap: numb
 end
 SPEAR.hidden = lure_hidden
 
--- The first thing of this kind (see GLOW_HIDE_FLAGS) on a line, and where
 SPEAR.hit_entity = function(): string
 	return buffer.tostring(los_entity)
 end
@@ -1500,14 +1465,12 @@ SPEAR.hit_point = function(x: number, y: number, z: number, x2: number, y2: numb
 		buffer.readf32(los_pos, 0), buffer.readf32(los_pos, 4), buffer.readf32(los_pos, 8)
 end
 
--- Is there something of this kind between two heights at this place?
 -- (and how high it is)
 SPEAR.below = function(x: number, y: number, from: number, to: number, kind: number, ped: string): (boolean, number?)
 	local hit, _, _, z = SPEAR.hit_point(x, y, from, x, y, to, kind, ped)
 	return hit, z
 end
 
--- Does he stand on a boat (or a car)?
 SPEAR.on_boat = function(ped: string): boolean
 	local x, y, z = coords(ped)
 	return x ~= nil and (SPEAR.below(x, y, z + 0.3, z - 2.0, 2, ped)) == true
@@ -1531,7 +1494,6 @@ SPEAR.is_boat = function(v: string): boolean
 	return ok and yes == true
 end
 
--- The boat he stands on or sits in, and only that one (others may lie next to it)
 SPEAR.boat_of = function(ped: string): string?
 	local v: string? = nil
 	local ok, h = call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
@@ -1547,8 +1509,6 @@ SPEAR.boat_of = function(ped: string): string?
 	return nil
 end
 
--- A free, flat place for the cooler on a boat's deck (boat space), close to Jason if he is
--- aboard. Looks down on a grid of points; nil = none found.
 local deck_lo, deck_hi = buffer.create(16), buffer.create(16)
 SPEAR.deck = function(v: string, ped: string?): any
 	local known = SPEAR.decks[v]
@@ -1709,13 +1669,6 @@ pcall(vise.ui.on_hud, function()
 	draw_pic(GLOW_IMAGE, x * w - size / 2, glow_y * h - size / 2, size, size, 1, 1, 1, glow_a)
 end)
 
--- Fire on the grate, drawn like the lure's dot (no prop of the game brings its own flames,
--- and light alone is invisible outside: Fire Test, Test 9). Each spot glows and sends up a
--- few small soft puffs that rise, shrink and turn from yellow to red (Test 10: one fixed
--- flame picture looked pasted on).
--- The soft dot and the smoke are kept on the graphics card (a "canvas"), not drawn from
--- files: VISE looks a file up on the disk each time it is drawn, and with hundreds of dots
--- the game fell to 8 frames a second (Test 23).
 type Pic = { id: number?, pixels: buffer, size: number, failed: number }
 local function new_pic(size: number, alpha: (number, number) -> number): Pic
 	local px = buffer.create(size * size * 4)
@@ -1727,7 +1680,6 @@ local function new_pic(size: number, alpha: (number, number) -> number): Pic
 	return { pixels = px, size = size, failed = 0 }
 end
 
--- on a tick: gives the picture to VISE once it can take it, again if it was lost
 local function ready_pic(p: Pic)
 	if p.id and p.failed > 60 then
 		vise.ui.canvas_destroy(p.id)
@@ -1784,7 +1736,6 @@ local follow_wait = 0
 local fire_d = 3.0
 local up_x, up_y = 0.0, 0.0
 
--- Everything is worked out as seen from the grill: x along it, y to its back, z up.
 type V3 = { number }
 local frame: { V3 }? = nil -- the grill's origin and its three axes in the world
 local frame_at = -9.0
@@ -1819,8 +1770,6 @@ local function to_world(f: { V3 }, x: number, y: number, z: number): (number, nu
 		f[1][3] + x * f[2][3] + y * f[3][3] + z * f[4][3]
 end
 
--- What can hide a flame: thick lines (from a to b, r thick). The fish on the grate have no
--- collision and Jason's arm moves fast, so both are built from their bones.
 type Rod = { a: V3, b: V3, r: number }
 local fish_rods: { Rod } = {}
 local fish_seen: { [string]: number } = {} -- when it was put on the grate
@@ -1830,8 +1779,6 @@ local body_rods: { Rod } = {}
 local FISH_FLAT = 1.6
 local body_bones: { [string]: number }? = nil
 
--- Free room in metres around the point (x, y, z) before a rod covers it, seen from the camera c.
--- flat: the rods are this much flatter than round (a fish on its side)
 local function room_at(c: V3, x: number, y: number, z: number, rods: { Rod }, flat: number): number
 	local best = 1.0
 	local ux, uy, uz = x - c[1], y - c[2], (z - c[3]) * flat
@@ -1857,7 +1804,6 @@ local function room_at(c: V3, x: number, y: number, z: number, rods: { Rod }, fl
 	return best
 end
 
--- A fish lying still: cut into slices along its length, each as wide as its bones reach there
 local function gather_rods(fish: { string })
 	table.clear(fish_rods)
 	for _, e in fish do
@@ -1927,7 +1873,6 @@ local function read_fish(f: { V3 }, e: string, quiet: boolean?): { Rod }?
 	return rods
 end
 
--- the hands as they really are: fingers from their bones (names that don't exist are left out)
 local FINGERS = { "0", "1", "2", "3", "4" }
 local function signed_hash(name: string): number
 	local h = vise.joaat(name)
@@ -1944,7 +1889,6 @@ for _, side in { "skel_l_", "skel_r_" } do
 	end
 end
 
--- Jason's arms, chest and head where they are right now
 local function read_body(f: { V3 }, ped: string)
 	table.clear(body_rods)
 	local bones = body_bones
@@ -2009,14 +1953,12 @@ local function read_body(f: { V3 }, ped: string)
 	end
 end
 
--- Room around a flame, from its foot to near its tip
 local function flame_room(c: V3, x: number, y: number, z0: number): number
 	local top = z0 + FIRE_HEIGHT * 0.75
 	return math.min(room_at(c, x, y, z0, fish_rods, FISH_FLAT), room_at(c, x, y, top, fish_rods, FISH_FLAT),
 		room_at(c, x, y, z0, body_rods, 1), room_at(c, x, y, top, body_rods, 1))
 end
 
--- The grate as a grid of places. A few are looked at per tick: is this one free, seen from
 -- the camera? A flame that burnt out starts again at a free place, best one far from the other
 -- flames that has been dark for long. So they wander and also reach small gaps between the fish.
 type Cell = { x: number, y: number, open: boolean, lit: number }
@@ -6840,8 +6782,16 @@ end
 
 -- GTA VI reports the language as the joaat hash of its code (German:
 -- joaat("de") = 1691048154, seen in game). GTA V used small numbers (German = 2),
--- so both are accepted. Only German is translated; every other language uses English.
-local GAME_LANG_GERMAN = { [vise.joaat("de")] = true, [2] = true }
+-- Accept legacy IDs and normalize both signed and unsigned hashes.
+local GAME_LANGUAGES: { [number]: string } = { [2] = "de", [4] = "es", [5] = "es" }
+for language, codes in {
+	de = { "de", "de-de" },
+	es = { "es", "es-es", "es-mx", "es-419", "es-la", "es-xl", "mx", "xl", "esmx", "es_419", "es_mx", "es_es" },
+} do
+	for _, code in codes do
+		GAME_LANGUAGES[bit32.band(vise.joaat(code), 0xffffffff)] = language
+	end
+end
 local last_lang_id: number? = nil
 local last_metric: boolean? = nil
 
@@ -6851,6 +6801,8 @@ local function relabel_spots()
 	for _, shop in shops do
 		if shop.own then
 			shop.name = own_name(shop.kind)
+		elseif shop.temp then
+			shop.name = tr("temp_grill")
 		end
 		if shop.prompt ~= nil then
 			pcall(shop.prompt.remove, shop.prompt)
@@ -6871,7 +6823,7 @@ local function refresh_game_settings()
 				last_lang_id = id
 				log(string.format("game language id %d", id))
 			end
-			local lang = if GAME_LANG_GERMAN[id] then "de" else "en"
+			local lang = GAME_LANGUAGES[bit32.band(id, 0xffffffff)] or "en"
 			if lang ~= current_lang then
 				current_lang = lang
 				relabel_spots()
