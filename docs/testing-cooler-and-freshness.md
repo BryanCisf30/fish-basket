@@ -10,6 +10,10 @@
 
 The packaged mod is tested with the default native menus. Verify trunk restoration and prop placement in VODKA before release, since the offline simulations cannot test streamed props or vehicle handles.
 
+### Finding a cooler left behind
+
+Set the empty or stocked cooler down, check its map marker nearby, travel more than 150 m away, and check the map again. On return, the cooler should still be usable at the same position. Repeat after saving and reloading. If the stored vehicle becomes unavailable, check for the marker at the cooler's last known position.
+
 ### Selling from the cooler
 
 Bring a cooler holding several saleable fish to a buyer. Choose **Sell from cooler**, then **Sell all**. Confirm that the entire saleable lot is paid for in one transaction and that the empty cooler remains available. Repeat with **Pick fish** to confirm that it opens the individual selector. Check that **Sell common only** is disabled when there are no eligible common fish.

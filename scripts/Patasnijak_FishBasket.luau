@@ -143,7 +143,7 @@ local COOLER_SIZE = 20          -- fish per cooler (it appears once the basket i
 local COOLER_SHOW = 6           -- (the cooler is closed since 1.4: the fish lie in it out of sight)
 local COOLER_BEHIND = 2.3       -- metres behind you where the box appears
 local COOLER_NEW_RANGE = 30.0   -- catching further away: the box (with its fish) comes along
-local COOLER_KEEP_RANGE = 150.0 -- further away the box leaves the world (it comes back when you return)
+local COOLER_KEEP_RANGE = 150.0 -- ground prop updates run near the player
 -- Carry the cooler: at the box, interact -> "Carry cooler" (the game's own carrying,
 -- both hands). Put it into any car's trunk and take it out again, carry it to a fish
 -- buyer. false = at the box, interact moves its fish into the basket (like 1.3).
@@ -3706,47 +3706,41 @@ local function open_cooler_menu()
 	end
 end
 
-type Marker = { id: number, x: number, y: number, z: number, car: string? }
-local marker: Marker? = nil
+local marker: number? = nil
 local marker_check = 0.0
-local marker_failed = false
 cooler_marker = function(ped: string?, dt: number)
 	marker_check -= dt
-	if ped ~= nil and marker_check > 0 then
-		return
-	end
+	if ped and marker_check > 0 then return end
 	marker_check = 0.5
 	local c = cooler
-	local m = marker
-	local want = false
-	local car: string? = nil
-	if COOLER_BLIP and ped ~= nil and c ~= nil and not c.dive and (c.mode == "ground" or c.mode == "car") then
-		car = if c.mode == "car" and c.car and exists(c.car) then c.car else nil
-		local x, y, z = c.x, c.y, c.z
-		if car then
-			local vx, vy, vz = coords(car)
-			if vx then
-				x, y, z = vx, vy, vz
-			end
-		end
-		local px, py, pz = coords(ped)
-		local far = if m then 6 else 10
-		want = px ~= nil and dist2(x, y, z, px, py, pz) > far * far
+	if not COOLER_BLIP or not ped or not c or c.dive or (c.mode ~= "ground" and c.mode ~= "car") then
+		if marker then GameUI.remove_blip(marker) end
+		marker = nil
+		return
 	end
-	if m and (not want or c == nil or m.car ~= car or (car == nil and dist2(m.x, m.y, m.z, c.x, c.y, c.z) > 1)) then
-		GameUI.remove_blip(m.id)
-		marker, m = nil, nil
-	end
-	if want and c and m == nil and not marker_failed then
-		local id, err = GameUI.blip(if car
-			then { entity = car, text = tr("blip_cooler") }
-			else { coords = { x = c.x, y = c.y, z = c.z }, text = tr("blip_cooler") })
-		if id == nil then
-			marker_failed = true -- don't try again
-			log("no map marker for the cooler: " .. tostring(err))
-		else
-			marker = { id = id, x = c.x, y = c.y, z = c.z, car = car }
+
+	local previous = marker
+	if previous then
+		local ok, x, y, z = call("MAP::GET_BLIP_COORDS", "i32->v3", previous)
+		if not ok or type(x) ~= "number" then return end
+		if x ~= 0 or y ~= 0 or z ~= 0 then
+			if dist2(x, y, z, c.x, c.y, c.z) <= 4 then return end
+			call("MAP::SET_BLIP_COORDS", "i32,v3->", previous, c.x, c.y, c.z)
+			local moved, mx, my, mz = call("MAP::GET_BLIP_COORDS", "i32->v3", previous)
+			if moved and type(mx) == "number" and dist2(mx, my, mz, c.x, c.y, c.z) <= 4 then return end
 		end
+	end
+	local coords = { x = c.x, y = c.y, z = c.z }
+	local id, err = GameUI.blip({ coords = coords, text = tr("blip_cooler") })
+	if not id then
+		id, err = GameUI.blip({ coords = coords, style = vise.joaat("BLIP_STYLE_SAFEHOUSE"), text = tr("blip_cooler") })
+	end
+	if id then
+		if previous and previous ~= id then GameUI.remove_blip(previous) end
+		marker = id
+	else
+		marker_check = 5
+		log("cooler marker retry: " .. tostring(err))
 	end
 end
 
@@ -3815,9 +3809,7 @@ local function update_cooler(ped: string, dt: number)
 	end
 	local d2 = dist2(c.x, c.y, c.z, px, py, pz)
 	if d2 > COOLER_KEEP_RANGE * COOLER_KEEP_RANGE then
-		if c.box or c.asked then
-			cooler_leave_world()
-		end
+		drop_prompt(c)
 		return
 	end
 	if c.box == nil and not c.asked and d2 < (COOLER_KEEP_RANGE * 0.8) ^ 2 then
