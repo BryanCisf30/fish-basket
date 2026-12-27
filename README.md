@@ -47,16 +47,20 @@ In the base game you can only throw your catch back. Fish Basket lets you keep i
 
 ### Freshness
 
-The basket ages fish at the normal rate. The cooler slows decay to one eighth of that rate. The timer uses active play seconds. Transferring or grilling a fish preserves its accumulated decay.
+Each fish accumulates deterioration during active play. The cooler slows it to one eighth of the basket rate. Moving or grilling a fish preserves its accumulated deterioration. The displayed percentage measures exposure and the sale multiplier follows a separate curve.
 
-| Time equivalent in the basket | Sale multiplier |
-| --- | --- |
-| Freshly caught to 30 minutes | Slides from 120% to 100% |
-| 30 minutes to 2 hours | 100% |
-| 2 to 5 hours | Slides from 100% to 0% |
-| 5 hours | Rotten and unavailable for sale or consumption |
+| Time in the basket | Equivalent time in the cooler | Visible deterioration | Share of base price | Example for a $50 fish |
+| --- | --- | ---: | ---: | ---: |
+| Just caught | Just caught | 0% | 120% | $60 |
+| 15 min | 2 h | 5% | 110% | $55 |
+| 30 min | 4 h | 10% | 100% | $50 |
+| 1 h | 8 h | 20% | 100% | $50 |
+| 2 h | 16 h | 40% | 100% | $50 |
+| 3 h | 24 h | 60% | ≈67% | $33 |
+| 4 h | 32 h | 80% | ≈33% | $17 |
+| 5 h | 40 h | 100% | 0% | Rotten, no sale |
 
-A fish stored in the cooler from the start takes 16 active hours to start losing base value and 40 active hours to rot. The deterioration percentage shown in a fish list reflects its accumulated age and differs from the sale multiplier. Species rarity, size, trophy status and any buyer-specific bonus still affect the payout.
+Use the two time columns as alternatives. One hour in the basket plus four hours in the cooler equals one and a half hours of basket exposure. That is 30% deterioration and 100% of the base price. Rarity, size, trophy status, and the buyer still affect the final payout.
 
 ### Locations
 
