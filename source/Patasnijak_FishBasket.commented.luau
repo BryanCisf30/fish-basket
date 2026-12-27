@@ -491,6 +491,7 @@ local STRINGS: { [string]: { en: string, de: string, es: string } } = {
     cooler_transfer_to_basket = { en = "Fish moved to the basket: %d", de = "Fische in den Korb umgelagert: %d", es = "Peces trasladados a la cesta: %d" },
     cooler_transfer_to_cooler = { en = "Fish moved to the cooler: %d", de = "Fische in die Kühlbox umgelagert: %d", es = "Peces trasladados a la nevera: %d" },
     cooler_transfer_empty = { en = "The cooler is empty.", de = "Die Kühlbox ist leer.", es = "La nevera está vacía." },
+    spear_storage_retry = { en = "Choose where to store the fish again (A / E).", de = "Wähle erneut, wo du den Fisch ablegst (A / E).", es = "Vuelve a elegir dónde guardar el pez (A / E)." },
     row_cooler_view = { en = "View cooler contents", de = "Inhalt der Kühlbox ansehen", es = "Ver en la nevera" },
     row_cooler_store_fish = { en = "To the cooler", de = "In die Kühlbox", es = "A la nevera" },
     cooler_store_full = { en = "The cooler is full (%d/%d).", de = "Die Kühlbox ist voll (%d/%d).", es = "Nevera llena (%d/%d)." },
@@ -3156,7 +3157,7 @@ function freshness.cooler_near(ped: string, box: CoolerBox): boolean
         and dist2(box.x, box.y, box.z, x, y, z) <= COOLER_NEW_RANGE ^ 2
 end
 
-function freshness.cooler_for_catch(ped: string): CoolerBox?
+function freshness.cooler_for_catch(ped: string, preview: boolean?): CoolerBox?
     local box = cooler
     if box and #box.fish >= COOLER_SIZE then
         notify(tr("cooler_title"), tr("cooler_full", COOLER_SIZE))
@@ -3176,6 +3177,7 @@ function freshness.cooler_for_catch(ped: string): CoolerBox?
     if (ok and swimming) or (SPEAR.on_boat(ped) and not at.firm) then
         at.dive = 0
     end
+    if preview then return at end
     if box then
         at.fish = box.fish
         cooler_leave_world()
@@ -4328,7 +4330,7 @@ do
     local shot_told, hit_at, hunt = -99.0, -99.0, 0
     local lost_shot = -99.0
     local shot_at = -99.0 -- when a spear was fired last
-    type Reel = { e: string, s: Seen, use_cooler: boolean, t: number, time: number, x: number, y: number, z: number }
+    type Reel = { e: string, s: Seen, waiting: boolean?, use_cooler: boolean, t: number, time: number, x: number, y: number, z: number }
     local reel: Reel? = nil
     local last_n: number? = nil -- spears at the last look
     local paid_at = -99.0 -- when one was given back last
@@ -4478,12 +4480,12 @@ do
     end
 
     -- Where the fish goes: the cooler, or nil for the basket. false = no room anywhere.
-    local function pocket(ped: string, e: string, s: Seen, use_cooler: boolean)
+    local function pocket(ped: string, e: string, s: Seen, use_cooler: boolean): boolean
         local box = if use_cooler then freshness.cooler_for_catch(ped) else nil
-        if (use_cooler and not box) or (not use_cooler and #basket >= BASKET_SIZE) then
-            if exists(e) then delete_entity(e) end
-            spear_back(ped, s)
-            return
+        if use_cooler and not box then return false end
+        if not use_cooler and #basket >= BASKET_SIZE then
+            notify(tr("full_title"), tr("full_body", BASKET_SIZE))
+            return false
         end
         handled[e] = clock
         if reading then
@@ -4518,17 +4520,22 @@ do
         end
         note(string.format("taken%s: %s, %.0f s after it died", if box then " into the cooler" else "",
             describe(fish), clock - (s.dead_at or clock)))
+        return true
     end
 
-    -- true = there was a speared fish to take
+    local function finish_reel(ped: string, r: Reel)
+        if pocket(ped, r.e, r.s, r.use_cooler) then
+            reel = nil
+        else
+            r.waiting = true
+            line_message(tr("spear_storage_retry"), 3500)
+        end
+    end
+
     local function reel_to(ped: string, e: string, s: Seen, use_cooler: boolean)
         if reel or seen[e] ~= s or not exists(e) then return end
         if use_cooler then
-            local box = cooler
-            if box and #box.fish >= COOLER_SIZE then
-                notify(tr("cooler_title"), tr("cooler_full", COOLER_SIZE))
-                return
-            end
+            if not freshness.cooler_for_catch(ped, true) then return end
         elseif #basket >= BASKET_SIZE then
             notify(tr("full_title"), tr("full_body", BASKET_SIZE))
             return
@@ -4540,7 +4547,9 @@ do
         local fx, fy, fz = coords(e)
         local hx, hy, hz = hand_of(ped)
         if fx == nil or hx == nil then
-            pocket(ped, e, s, use_cooler)
+            local r: Reel = { e = e, s = s, use_cooler = use_cooler, t = 0, time = 0.35, x = s.x, y = s.y, z = s.z }
+            reel = r
+            finish_reel(ped, r)
             return
         end
         local far = math.sqrt(dist2(fx, fy, fz, hx, hy, hz))
@@ -4561,7 +4570,20 @@ do
     end
 
     spear.take = function(): boolean
-        if reel then return true end
+        local pending = reel
+        if pending then
+            local ped = player()
+            if pending.waiting and ped and not COOLER then
+                finish_reel(ped, pending)
+            elseif pending.waiting and ped then
+                freshness.choose(ped, function(use_cooler)
+                    if reel ~= pending then return end
+                    pending.use_cooler = use_cooler
+                    finish_reel(ped, pending)
+                end)
+            end
+            return true
+        end
         local e = spear.target
         local s = if e then seen[e] else nil
         local ped = player()
@@ -4584,8 +4606,7 @@ do
         local k = math.min(r.t / r.time, 1)
         local hx, hy, hz = hand_of(ped)
         if k >= 1 or hx == nil or not exists(r.e) then
-            reel = nil
-            pocket(ped, r.e, r.s, r.use_cooler)
+            finish_reel(ped, r)
             return
         end
         k = k * k * (3 - 2 * k) -- starts and ends softly
@@ -5002,7 +5023,7 @@ do
         end
         local is_in = wet or armed
         show_lost(ped, dt)
-        if reel then
+        if reel and not reel.waiting then
             mute_until = clock + 0.4
         end
         mute_buttons()
@@ -5014,8 +5035,19 @@ do
             end
             ammo_top, last_n = 0, nil
         end
-        if reel then
-            pull(ped, dt)
+        local pending = reel
+        if pending then
+            if not pending.waiting then
+                pull(ped, dt)
+            elseif not GameUI.is_menu_open() and not menu_waiting() then
+                if vise.input.pad_just_pressed(TURN_KEYS.pad) or vise.input.just_pressed(TURN_KEYS.key) then
+                    spear.take()
+                elseif vise.input.pad_just_pressed(SPEAR.loose.pad) or vise.input.just_pressed(SPEAR.loose.key) then
+                    reel = nil
+                    if exists(pending.e) then delete_entity(pending.e) end
+                    spear_back(ped, pending.s)
+                end
+            end
             return
         end
         if not is_in and catch == nil then

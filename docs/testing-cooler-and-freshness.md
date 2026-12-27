@@ -1,6 +1,6 @@
 # Test cooler persistence and freshness
 
-1. Keep a rod catch in the basket and another in the cooler. Repeat with the harpoon. If an existing cooler is elsewhere, confirm that only the explicit cooler choice brings it over with its existing stock.
+1. Keep a rod catch in the basket and another in the cooler. Repeat with the harpoon. Try a full, carried, or unavailable cooler, then keep that same fish in the basket or retry later. If storage fails after reeling in, use A / E to choose again. If an existing cooler is elsewhere, confirm that only the explicit cooler choice brings it over with its existing stock.
 2. Open the cooler on the ground and move a selected fish in each direction. With more than eight fish in the cooler, navigate to the next page and select a fish there. Run Move all with the destination partly full, then confirm the excess stays in the source and grilled fish stay in the basket.
 3. Open **View cooler contents** with fish stored and compare the names, weights, and deterioration with the equivalent basket rows. Check pagination, confirm that selecting a fish leaves it in the cooler, and verify the option is greyed out when empty. Check the new labels in English, German, and Spanish.
 4. Empty the cooler. Put it in a trunk, save and reload. Repeat with the empty cooler on the ground. If the original vehicle is unavailable, look for the cooler at its last saved position.
