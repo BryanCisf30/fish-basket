@@ -244,4 +244,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Maintainer testing
 
-[Spanish localization](docs/testing-localization.md)
+[Spanish localization](docs/testing-localization.md) · [Native menu selection](docs/testing-menus.md)

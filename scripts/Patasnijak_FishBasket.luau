@@ -83,7 +83,7 @@ local KEY_KEEP = "B" -- K is already the camera in vise-mnk
 local KEY_BASKET = "PAGEDOWN"
 -- Controller: hold L1/LB + D-pad. (L1 + right and R1 + left open the VISE
 -- menu, so this mod uses down, left and up.)
-local PAD_HOLD = "L1"
+local PAD_HOLD = "LB"
 local PAD_BASKET = "DPAD_DOWN"  -- with a fish in hand: keep it
 local PAD_SPOT = "DPAD_UP"      -- hold 2 seconds: add your own spot
 local PAD_SPOT_SECONDS = 2.0
@@ -99,7 +99,7 @@ local GRILL_LOOK = {
 	brown = 1.0, -- how brown the fish gets, 0.5 = a hint, 1.5 = well done
 }
 -- While the fish are on the grill: turn them over (Cross alone)
-local TURN_KEYS = { pad = "CROSS", key = "E" }
+local TURN_KEYS = { pad = "A", key = "E" }
 -- The button shown for it: "auto" = by your controller, "X" = PlayStation, "A" = Xbox.
 -- VODKA reports every controller as an Xbox one: with PlayStation button prompts set there,
 -- the installer adds Patasnijak_FishBasket_ps.png to the scripts folder, and X is shown.
@@ -114,7 +114,7 @@ local SPEAR = {
 	ask = true,    -- each time the diving gear goes on: Cross = with rope, Circle = without (false = always with)
 	ask_keys = { yes = "Y", no = "N" }, -- the same on the keyboard (E and Q do something else on deck)
 	shot = 25.0,   -- a hit this far away still counts (the rope then pulls the fish closer)
-	loose = { pad = "CIRCLE", key = "Q" }, -- let the fish go
+	loose = { pad = "B", key = "Q" }, -- let the fish go
 	range = 3.0,   -- metres for any other dead fish
 	wait = 1.0,
 	most = 10,     -- the game lets him carry this many spears
@@ -230,51 +230,36 @@ local GLOW_LIGHT_RANGE = 2.0    -- metres the red light reaches at night
 local GLOW_LIGHT = 6.0          -- brightness of that light (0 = no light)
 local GLOW_MIN_DISTANCE = 4.0   -- no glow while the lure is this close to you
 local GLOW_HIDE_BEHIND = true   -- hide the dot while Jason, a car or a wall is in front of it
--- what hides it: 1 = world, 2 = cars and boats, 4 = rough body outline of people, 8 = the real body
 local GLOW_HIDE_FLAGS = 1 + 2 + 8
 
--- The guarded buyer (Palmer Fisheries), where they shoot at you
 local GUARDED = {
 	bonus = 1.25,       -- pays this much more: 1.25 = 25 % extra, 1 = off
 	unseen = 1.5,       -- ... if you get there unseen and without violence: no shots, no
-						-- melee, nobody fighting you, no wanted level near the place
 	range = 200.0,      -- metres around the buyer in which violence counts
 	reset = 300,        -- seconds without violence until it counts as unseen again
 }
 
--- Fish buyers (coordinates from the vise-menu POI catalog).
 local SHOPS = {
-	-- guarded: they shoot at you there, so it pays GUARDED.bonus. Peterson, across the
-	-- water, is the peaceful one (1.5)
 	{ name = "Palmer Fisheries", x = -5401.9, y = -3121.7, z = 4.2 },
 	{ name = "Peterson Fisheries", x = -5293.9, y = -3069.4, z = 3.65 },
-	-- at the crates with nets and ropes on the quay (1.5, a player's wish)
 	{ name = "Fish Bits Seafood Processing", x = -5332.8, y = -2939.6, z = 3.0 },
 	{ name = "Paul Fisher & Sons", x = -5157.0, y = -3166.4, z = 5.0 },
 	{ name = "Kingfishers Dock", x = -3474.0, y = -4553.0, z = 3.0 },
-	-- Key Lento
 	{ name = "Chuck's Tackle & Shot", x = -2143.3, y = -5533.0, z = 5.9 },
 	{ name = "Shrimp & Save", x = -2812.4, y = -6320.6, z = 4.7 },
 }
 
--- Grill spots (coordinates from the vise-menu POI catalog). Add your own with
--- L1 + D-pad up.
 local COOK_SPOTS = {
-	-- (Jason's House is gone in 1.4: its spot lay inside the house. Grill on your dock
-	-- with L1 + D-pad up -> "Grill here" or "Grill spot here".)
 	{ name = "Paradise RV Park", x = -4091.5, y = -3088.1, z = 6.2 },
 	{ name = "Flea Market BBQ Stand", x = -2826.9, y = 741.3, z = 3.7 },
 	{ name = "Bareback Bronc BBQ", x = -3244.5, y = 4361.0, z = 28.4 },
 }
 
--- Game scenarios, from vise-menu scenario_catalog.hpp
 local SCENARIO_COOK = 0x53DFBB0E  -- prop_flattopgrill_cook_meat (Grill Test 0.3: the one Jason plays)
 local SCENARIO_EAT = 0xA399EA23   -- stand_eat_handheldfood
 local SCENARIO_VOMIT = 0x658FA5E4 -- kneel_vomit_drunk
 local SHAKE_DRUNK = 0x38208C89    -- DRUNK_SHAKE (camera sway)
 
--- Species: model hash (from vise-menu ped_catalog_data.hpp), name (German / English / Spanish),
--- weight min/max in kg, rarity 1..4.
 type Species = { key: string, model: string, name: string, en: string, es: string, min: number, max: number, rarity: number }
 
 local SPECIES: { Species } = {
@@ -329,11 +314,7 @@ local SPECIES: { Species } = {
 	{ key = "yellowfin", model = "0xE3B9AC6FEE19E020", name = "Gelbflossen-Thun", en = "Yellowfin Tuna", es = "Atún de aleta amarilla", min = 10, max = 100, rarity = 3 }, -- vise-validate: model-hash
 }
 
--- ============================================================================
--- Nothing to change below this line
--- ============================================================================
 
--- In-game texts. The hint box takes no line breaks; keep menu rows short.
 local STRINGS: { [string]: { en: string, de: string, es: string } } = {
 	mod_name = { en = "Fish Basket", de = "Fischkorb", es = "Cesta de pesca" },
 	oz = { en = "%d oz", de = "%d Unze(n)", es = "%d oz" },
@@ -498,8 +479,6 @@ local STRINGS: { [string]: { en: string, de: string, es: string } } = {
 	line_snapped = { en = "Line snapped! The fish got away. Reel in and try again.", de = "Schnur gerissen! Der Fisch ist weg. Schnur einholen und nochmal versuchen.", es = "¡Se rompió el sedal! El pez escapó. Recoge el sedal e inténtalo de nuevo." },
 }
 
--- What the mod uses right now. With "auto" these follow the game's settings
--- (read every few seconds, see refresh_game_settings); until then English / lb.
 local current_lang = if LANGUAGE == "es" then "es" elseif LANGUAGE == "de" then "de" else "en"
 local current_unit = if WEIGHT_UNIT == "kg" then "kg" else "lb"
 
@@ -590,13 +569,14 @@ local function close_hint_on_cross()
 	if id == nil then
 		return
 	end
-	if vise.input.pad_just_pressed("CROSS") then
+	if vise.input.pad_just_pressed("A") then
 		close_hint(id)
 		last_hint = nil
 	end
 end
 
-type AskOpts = { title: string?, body: string?, options: { any }, on_select: (number, any) -> (), on_cancel: (() -> ())? }
+local placement = {}
+type AskOpts = { guarded: boolean?, title: string?, body: string?, options: { any }, on_select: (number, any) -> (), on_cancel: (() -> ())? }
 local ask: (AskOpts) -> (boolean, string?)
 local update_pending_menu: (number) -> ()
 local menu_waiting: () -> boolean
@@ -624,6 +604,7 @@ local function open_menu_now(opts: AskOpts): (boolean, string?)
 	if MENU_INFO_BOX then
 		return GameUI.ask(wrapped :: any)
 	end
+	if opts.guarded then return placement.open(wrapped) end
 	return GameUI.menu(wrapped.options, { on_select = wrapped.on_select, on_cancel = wrapped.on_cancel })
 end
 
@@ -645,7 +626,7 @@ update_pending_menu = function(dt: number)
 	if p == nil then
 		return
 	end
-	local held = vise.input.pad_is_down("CROSS") or vise.input.pad_is_down("CIRCLE")
+	local held = vise.input.pad_is_down("A") or vise.input.pad_is_down("B")
 	if menu_t - menu_event_t < 0.2 or (held and menu_t - pending_since < 2) then
 		return
 	end
@@ -665,9 +646,6 @@ if not vise.native.available() then
 	return
 end
 
--- ---------------------------------------------------------------------------
--- Prices and text
--- ---------------------------------------------------------------------------
 
 local function size_of(s: Species, grams: number): number
 	if s.max <= s.min then
@@ -743,8 +721,6 @@ local function basket_value(filter: ((Fish) -> boolean)?): (number, number)
 	return total, count
 end
 
--- ---------------------------------------------------------------------------
--- ---------------------------------------------------------------------------
 
 type Shown = { e: string, slot: number, lay_at: number?, born: number, dead: boolean, fails: number, hide: boolean }
 type CoolerBox = {
@@ -889,9 +865,6 @@ local function sync_save()
 	end
 end
 
--- ---------------------------------------------------------------------------
--- Natives
--- ---------------------------------------------------------------------------
 
 local function call(name: string, sig: string, ...: any): (boolean, ...any)
 	return pcall(vise.native.call, name, sig, ...)
@@ -997,9 +970,6 @@ local function row_text(f: Fish, price: number?): string
 	return string.format("%s %s $%d", name_of(f), kg(f.grams), price or price_of(f))
 end
 
--- ---------------------------------------------------------------------------
--- Keeping
--- ---------------------------------------------------------------------------
 
 type Catch = { entity: string, species: Species, prompt: any, age: number, gone: number, ready: boolean?, thrown: number?, up: number? }
 local catch: Catch? = nil
@@ -1019,8 +989,6 @@ local function end_catch()
 	catch = nil
 end
 
--- ---------------------------------------------------------------------------
--- ---------------------------------------------------------------------------
 
 local GRAMS_PER = { lb = 453.59237, kg = 1000, oz = 28.349523125, g = 1 }
 
@@ -1067,8 +1035,6 @@ end
 
 vise.events.on("fish_scale:weight", on_scale)
 
--- ---------------------------------------------------------------------------
--- ---------------------------------------------------------------------------
 
 local function handle_from_hex(hex: any): string?
 	if type(hex) ~= "string" or #hex ~= 32 then
@@ -3717,7 +3683,7 @@ local function open_cooler_menu()
 	local ok, err = ask({
 		title = tr("cooler_title"),
 		body = fit(tr("cooler_menu_body", #c.fish, #basket, BASKET_SIZE)),
-		options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cancel") },
+		guarded = true, options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cancel") },
 		on_select = function(index)
 			local cb = cooler
 			if cb == nil then
@@ -4005,7 +3971,7 @@ local function update_catch(ped: string, dt: number)
 		c.ready = true
 		log(string.format("catch: button after %.1f s", c.age))
 	end
-	if vise.input.pad_just_pressed("CIRCLE") then
+	if vise.input.pad_just_pressed("B") then
 		c.thrown = clock
 		log("catch: thrown back, the button goes")
 	end
@@ -5186,7 +5152,7 @@ local function pick_fish(title: string, body: string, list: { Fish }, last_row: 
 	local ok, err = ask({
 		title = title,
 		body = fit(body),
-		options = rows,
+		guarded = last_row == tr("row_cancel"), options = rows,
 		on_cancel = on_back or on_leave,
 		on_select = function(index)
 			local f = shown[index]
@@ -5378,7 +5344,7 @@ open_shop = function(shop: Shop)
 			then tr(if buyer.bonus > GUARDED.bonus then "shop_stealth" else "shop_bonus", (buyer.bonus - 1) * 100 + 0.5)
 			else "")
 			.. tr("shop_from_body", basket_raw, basket_total, in_cooler_count, cooler_total, wallet_text())),
-		options = {
+		guarded = true, options = {
 			tr("row_from_basket"),
 			tr("row_from_cooler"),
 			tr("row_from_both"),
@@ -6328,7 +6294,7 @@ basket_menu = function()
 		return
 	end
 	local ok, err = ask({
-		options = { tr("row_basket_eat"), tr("row_basket_drop"), tr("row_close") },
+		guarded = true, options = { tr("row_basket_eat"), tr("row_basket_drop"), tr("row_close") },
 		on_select = function(index)
 			if index == 1 then
 				basket_eat_pick()
@@ -6612,6 +6578,100 @@ remove_spot = function(spot: Shop)
 	notify(tr("mod_name"), if spot.kind == "cook" then tr("own_grill_removed") else tr("own_sell_removed"))
 end
 
+do
+	local list = require("list_menu_helpers")
+	local active: AskOpts? = nil
+	local row, idle, quiet = 1, 0, 0
+	local prev: {boolean} = {}
+	local pending = false
+	local keys = {"UP", "DOWN", "RETURN", "BACK"}
+	local buttons = {"DPAD_UP", "DPAD_DOWN", "A", "B"}
+	local controls = {}
+	for i, name in {"UP", "DOWN", "ACCEPT", "CANCEL"} do
+		controls[i] = vise.joaat("INPUT_GAME_MENU_" .. name)
+	end
+
+	local rawUntil = {0,0,0,0}
+	local function read()
+		local input = vise.input
+		local stick = input.pad_axis("LY") or 0
+		local down = {}
+		for i, key in keys do
+			local ok, held = call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, controls[i])
+			local raw = input.pad_is_down(buttons[i]) or input.is_down(key)
+				or input.pad_just_pressed(buttons[i]) or input.just_pressed(key)
+				or (i == 1 and stick > 0.6) or (i == 2 and stick < -0.6)
+				or (i == 4 and input.is_down("ESCAPE"))
+			if raw then rawUntil[i] = vise.perf.now_ms() + 120 end
+			down[i] = raw or (ok and held == true and vise.perf.now_ms() >= rawUntil[i])
+		end
+		return down
+	end
+
+	function placement.open(opts: AskOpts)
+		if active or list.is_open() then return false, "list busy" end
+		prev = read()
+		local ok, err = list.open(opts.options)
+		if ok then
+			active, row, idle, quiet, pending = opts, 1, 0, 5, false
+			log("fish menu open")
+		end
+		return ok, err
+	end
+
+	local function finish(reason: string)
+		local opts = active
+		active = nil
+		list.close()
+		log("fish menu " .. reason)
+		if opts and reason == "back" and opts.on_cancel then opts.on_cancel() end
+		if opts and reason == "pick" then
+			log("fish row " .. row .. " " .. tostring(opts.options[row]))
+			-- Only guarded lists use this handler. Their final row always closes the list.
+			if row < #opts.options then opts.on_select(row, opts.options[row]) end
+		end
+	end
+
+	local function poll(opts: AskOpts, dt: number)
+		local down = read()
+		local old = prev
+		prev = down
+		idle += dt
+		if down[4] and not old[4] then finish("back") return end
+		if idle >= 20 or not list.is_open() then finish("timeout") return end
+		local up, dn = down[1] and not old[1], down[2] and not old[2]
+		if up or dn then
+			pending, quiet, idle = false, 5, 0
+			if up ~= dn then
+				row = (row - 1 + (if up then -1 else 1)) % #opts.options + 1
+			end
+		end
+		if down[3] and not old[3] and not (up and dn) then pending = true end
+		-- Native navigation runs on the press. Reconcile only after release.
+		if down[1] or down[2] then return end
+		if quiet > 0 then
+			quiet -= 1
+			if quiet == 0 then
+				local ok = call("HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT", "i32->", row - 1)
+				if not ok then finish("highlight failed") end
+			end
+			return
+		end
+		if pending and not down[3] then finish("pick") end
+	end
+
+	function placement.update(dt: number): boolean
+		local opts = active
+		if not opts then return false end
+		local ok, err = pcall(poll, opts, dt)
+		if not ok then
+			if active then finish("error") end
+			log("fish menu error: " .. tostring(err))
+		end
+		return true
+	end
+end
+
 local function add_own_spot(ped: string)
 	local x, y, z = coords(ped)
 	if x == nil or GameUI.is_menu_open() then
@@ -6629,7 +6689,7 @@ local function add_own_spot(ped: string)
 	end
 	if near ~= nil then
 		local spot = near
-		local ok, err = ask({
+		local ok, err = placement.open({
 			title = tr("own_title"),
 			body = if spot.kind == "cook" then tr("own_here_grill") else tr("own_here_sell"),
 			options = { tr("row_own_remove"), tr("row_cancel") },
@@ -6644,7 +6704,7 @@ local function add_own_spot(ped: string)
 		end
 		return
 	end
-	local ok, err = ask({
+	local ok, err = placement.open({
 		title = tr("own_title"),
 		body = tr("own_body"),
 		options = { tr("row_own_sell"), tr("row_own_grill"), tr("row_grill_here"), tr("row_cancel") },
@@ -6865,7 +6925,8 @@ end
 vise.on_tick(function(dt: number)
 	clock += dt
 	SPEAR.tick_ms = vise.perf.now_ms()
-	GameUI.update()
+	local had_menu = GameUI.is_menu_open() or menu_waiting()
+	if not placement.update(dt) then GameUI.update() end
 	update_pending_menu(dt)
 	sync_save()
 
@@ -6873,9 +6934,10 @@ vise.on_tick(function(dt: number)
 	if ped == nil then
 		return
 	end
-	close_hint_on_cross()
+	local menu_input = had_menu or GameUI.is_menu_open() or menu_waiting()
+	if not menu_input then close_hint_on_cross() end
 
-	if vise.input.just_pressed(KEY_BASKET) then
+	if not menu_input and vise.input.just_pressed(KEY_BASKET) then
 		if vise.input.is_down("SHIFT") and vise.input.is_down("CTRL") then
 			remove_own_spots()
 		elseif vise.input.is_down("SHIFT") then
@@ -6887,7 +6949,7 @@ vise.on_tick(function(dt: number)
 		end
 	end
 
-	if vise.input.just_pressed(KEY_EAT) or pad_combo(PAD_EAT) then
+	if not menu_input and (vise.input.just_pressed(KEY_EAT) or pad_combo(PAD_EAT)) then
 		try_eat(ped)
 	end
 	update_action(ped)
@@ -6902,20 +6964,24 @@ vise.on_tick(function(dt: number)
 	cooler_marker(ped, dt)
 	return_to_cooler()
 
-	if catch == nil and pad_combo(PAD_BASKET) and not spear.take() then
+	if not menu_input and catch == nil and pad_combo(PAD_BASKET) and not spear.take() then
 		if cooler and cooler.mode == "carried" then
 			put_down_cooler(ped)
 		else
 			toggle_basket()
 		end
 	end
-	if vise.input.pad_is_down(PAD_HOLD) and vise.input.pad_is_down(PAD_SPOT) then
-		spot_hold += dt
-		if spot_hold >= PAD_SPOT_SECONDS then
-			spot_hold = -math.huge
-			add_own_spot(ped)
-		end
-	else
+	local shoulder = vise.input.pad_is_down(PAD_HOLD)
+	local up = vise.input.pad_is_down(PAD_SPOT)
+	if menu_input then
+		spot_hold = 0
+	elseif shoulder and up then
+		spot_hold = math.min(spot_hold + dt, PAD_SPOT_SECONDS)
+	elseif not shoulder and not up then
+		local open = spot_hold >= PAD_SPOT_SECONDS
+		spot_hold = 0
+		if open then add_own_spot(ped) end
+	elseif spot_hold < PAD_SPOT_SECONDS then
 		spot_hold = 0
 	end
 

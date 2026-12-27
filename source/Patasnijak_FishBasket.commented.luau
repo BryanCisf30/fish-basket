@@ -83,7 +83,7 @@ local KEY_KEEP = "B" -- K is already the camera in vise-mnk
 local KEY_BASKET = "PAGEDOWN"
 -- Controller: hold L1/LB + D-pad. (L1 + right and R1 + left open the VISE
 -- menu, so this mod uses down, left and up.)
-local PAD_HOLD = "L1"
+local PAD_HOLD = "LB"
 local PAD_BASKET = "DPAD_DOWN"  -- with a fish in hand: keep it
 local PAD_SPOT = "DPAD_UP"      -- hold 2 seconds: add your own spot
 local PAD_SPOT_SECONDS = 2.0
@@ -99,7 +99,7 @@ local GRILL_LOOK = {
     brown = 1.0, -- how brown the fish gets, 0.5 = a hint, 1.5 = well done
 }
 -- While the fish are on the grill: turn them over (Cross alone)
-local TURN_KEYS = { pad = "CROSS", key = "E" }
+local TURN_KEYS = { pad = "A", key = "E" }
 -- The button shown for it: "auto" = by your controller, "X" = PlayStation, "A" = Xbox.
 -- VODKA reports every controller as an Xbox one: with PlayStation button prompts set there,
 -- the installer adds Patasnijak_FishBasket_ps.png to the scripts folder, and X is shown.
@@ -114,7 +114,7 @@ local SPEAR = {
     ask = true,    -- each time the diving gear goes on: Cross = with rope, Circle = without (false = always with)
     ask_keys = { yes = "Y", no = "N" }, -- the same on the keyboard (E and Q do something else on deck)
     shot = 25.0,   -- a hit this far away still counts (the rope then pulls the fish closer)
-    loose = { pad = "CIRCLE", key = "Q" }, -- let the fish go
+    loose = { pad = "B", key = "Q" }, -- let the fish go
     range = 3.0,   -- metres for any other dead fish
     wait = 1.0,
     most = 10,     -- the game lets him carry this many spears
@@ -597,14 +597,15 @@ local function close_hint_on_cross()
     if id == nil then
         return
     end
-    if vise.input.pad_just_pressed("CROSS") then
+    if vise.input.pad_just_pressed("A") then
         close_hint(id)
         last_hint = nil
     end
 end
 
 -- Opens a game list menu; with MENU_INFO_BOX also the info box above it.
-type AskOpts = { title: string?, body: string?, options: { any }, on_select: (number, any) -> (), on_cancel: (() -> ())? }
+local placement = {}
+type AskOpts = { guarded: boolean?, title: string?, body: string?, options: { any }, on_select: (number, any) -> (), on_cancel: (() -> ())? }
 -- A menu that opens right after a pick (X) in another one waits until X is let go:
 -- opened at once, O did nothing there until the D-pad was pressed (Test 50).
 local ask: (AskOpts) -> (boolean, string?)
@@ -634,6 +635,7 @@ local function open_menu_now(opts: AskOpts): (boolean, string?)
     if MENU_INFO_BOX then
         return GameUI.ask(wrapped :: any)
     end
+    if opts.guarded then return placement.open(wrapped) end
     return GameUI.menu(wrapped.options, { on_select = wrapped.on_select, on_cancel = wrapped.on_cancel })
 end
 
@@ -656,7 +658,7 @@ update_pending_menu = function(dt: number)
     if p == nil then
         return
     end
-    local held = vise.input.pad_is_down("CROSS") or vise.input.pad_is_down("CIRCLE")
+    local held = vise.input.pad_is_down("A") or vise.input.pad_is_down("B")
     if menu_t - menu_event_t < 0.2 or (held and menu_t - pending_since < 2) then
         return
     end
@@ -3867,7 +3869,7 @@ local function open_cooler_menu()
     local ok, err = ask({
         title = tr("cooler_title"),
         body = fit(tr("cooler_menu_body", #c.fish, #basket, BASKET_SIZE)),
-        options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cancel") },
+        guarded = true, options = { tr("row_cooler_carry"), tr("row_cooler_take_fish"), tr("row_cancel") },
         on_select = function(index)
             local cb = cooler
             if cb == nil then
@@ -4171,7 +4173,7 @@ local function update_catch(ped: string, dt: number)
     end
     -- Circle throws it back: the button goes at once and doesn't fly along with the fish
     -- (still in his hands 5 s later: it wasn't thrown, the button comes back)
-    if vise.input.pad_just_pressed("CIRCLE") then
+    if vise.input.pad_just_pressed("B") then
         c.thrown = clock
         log("catch: thrown back, the button goes")
     end
@@ -5397,7 +5399,7 @@ local function pick_fish(title: string, body: string, list: { Fish }, last_row: 
     local ok, err = ask({
         title = title,
         body = fit(body),
-        options = rows,
+        guarded = last_row == tr("row_cancel"), options = rows,
         on_cancel = on_back or on_leave, -- O: one menu back
         on_select = function(index)
             local f = shown[index]
@@ -5592,7 +5594,7 @@ open_shop = function(shop: Shop)
             then tr(if buyer.bonus > GUARDED.bonus then "shop_stealth" else "shop_bonus", (buyer.bonus - 1) * 100 + 0.5)
             else "")
             .. tr("shop_from_body", basket_raw, basket_total, in_cooler_count, cooler_total, wallet_text())),
-        options = {
+        guarded = true, options = {
             tr("row_from_basket"),
             tr("row_from_cooler"),
             tr("row_from_both"),
@@ -6574,7 +6576,7 @@ basket_menu = function()
         return
     end
     local ok, err = ask({
-        options = { tr("row_basket_eat"), tr("row_basket_drop"), tr("row_close") },
+        guarded = true, options = { tr("row_basket_eat"), tr("row_basket_drop"), tr("row_close") },
         on_select = function(index)
             if index == 1 then
                 basket_eat_pick()
@@ -6869,6 +6871,100 @@ remove_spot = function(spot: Shop)
     notify(tr("mod_name"), if spot.kind == "cook" then tr("own_grill_removed") else tr("own_sell_removed"))
 end
 
+do
+    local list = require("list_menu_helpers")
+    local active: AskOpts? = nil
+    local row, idle, quiet = 1, 0, 0
+    local prev: {boolean} = {}
+    local pending = false
+    local keys = {"UP", "DOWN", "RETURN", "BACK"}
+    local buttons = {"DPAD_UP", "DPAD_DOWN", "A", "B"}
+    local controls = {}
+    for i, name in {"UP", "DOWN", "ACCEPT", "CANCEL"} do
+        controls[i] = vise.joaat("INPUT_GAME_MENU_" .. name)
+    end
+
+    local rawUntil = {0,0,0,0}
+    local function read()
+        local input = vise.input
+        local stick = input.pad_axis("LY") or 0
+        local down = {}
+        for i, key in keys do
+            local ok, held = call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, controls[i])
+            local raw = input.pad_is_down(buttons[i]) or input.is_down(key)
+                or input.pad_just_pressed(buttons[i]) or input.just_pressed(key)
+                or (i == 1 and stick > 0.6) or (i == 2 and stick < -0.6)
+                or (i == 4 and input.is_down("ESCAPE"))
+            if raw then rawUntil[i] = vise.perf.now_ms() + 120 end
+            down[i] = raw or (ok and held == true and vise.perf.now_ms() >= rawUntil[i])
+        end
+        return down
+    end
+
+    function placement.open(opts: AskOpts)
+        if active or list.is_open() then return false, "list busy" end
+        prev = read()
+        local ok, err = list.open(opts.options)
+        if ok then
+            active, row, idle, quiet, pending = opts, 1, 0, 5, false
+            log("fish menu open")
+        end
+        return ok, err
+    end
+
+    local function finish(reason: string)
+        local opts = active
+        active = nil
+        list.close()
+        log("fish menu " .. reason)
+        if opts and reason == "back" and opts.on_cancel then opts.on_cancel() end
+        if opts and reason == "pick" then
+            log("fish row " .. row .. " " .. tostring(opts.options[row]))
+            -- Only guarded lists use this handler. Their final row always closes the list.
+            if row < #opts.options then opts.on_select(row, opts.options[row]) end
+        end
+    end
+
+    local function poll(opts: AskOpts, dt: number)
+        local down = read()
+        local old = prev
+        prev = down
+        idle += dt
+        if down[4] and not old[4] then finish("back") return end
+        if idle >= 20 or not list.is_open() then finish("timeout") return end
+        local up, dn = down[1] and not old[1], down[2] and not old[2]
+        if up or dn then
+            pending, quiet, idle = false, 5, 0
+            if up ~= dn then
+                row = (row - 1 + (if up then -1 else 1)) % #opts.options + 1
+            end
+        end
+        if down[3] and not old[3] and not (up and dn) then pending = true end
+        -- Native navigation runs on the press. Reconcile only after release.
+        if down[1] or down[2] then return end
+        if quiet > 0 then
+            quiet -= 1
+            if quiet == 0 then
+                local ok = call("HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT", "i32->", row - 1)
+                if not ok then finish("highlight failed") end
+            end
+            return
+        end
+        if pending and not down[3] then finish("pick") end
+    end
+
+    function placement.update(dt: number): boolean
+        local opts = active
+        if not opts then return false end
+        local ok, err = pcall(poll, opts, dt)
+        if not ok then
+            if active then finish("error") end
+            log("fish menu error: " .. tostring(err))
+        end
+        return true
+    end
+end
+
 local function add_own_spot(ped: string)
     local x, y, z = coords(ped)
     if x == nil or GameUI.is_menu_open() then
@@ -6887,7 +6983,7 @@ local function add_own_spot(ped: string)
     end
     if near ~= nil then
         local spot = near
-        local ok, err = ask({
+        local ok, err = placement.open({
             title = tr("own_title"),
             body = if spot.kind == "cook" then tr("own_here_grill") else tr("own_here_sell"),
             options = { tr("row_own_remove"), tr("row_cancel") },
@@ -6902,7 +6998,7 @@ local function add_own_spot(ped: string)
         end
         return
     end
-    local ok, err = ask({
+    local ok, err = placement.open({
         title = tr("own_title"),
         body = tr("own_body"),
         options = { tr("row_own_sell"), tr("row_own_grill"), tr("row_grill_here"), tr("row_cancel") },
@@ -7128,7 +7224,8 @@ end
 vise.on_tick(function(dt: number)
     clock += dt
     SPEAR.tick_ms = vise.perf.now_ms()
-    GameUI.update()
+    local had_menu = GameUI.is_menu_open() or menu_waiting()
+    if not placement.update(dt) then GameUI.update() end
     update_pending_menu(dt)
     sync_save()
 
@@ -7136,9 +7233,10 @@ vise.on_tick(function(dt: number)
     if ped == nil then
         return
     end
-    close_hint_on_cross()
+    local menu_input = had_menu or GameUI.is_menu_open() or menu_waiting()
+    if not menu_input then close_hint_on_cross() end
 
-    if vise.input.just_pressed(KEY_BASKET) then
+    if not menu_input and vise.input.just_pressed(KEY_BASKET) then
         if vise.input.is_down("SHIFT") and vise.input.is_down("CTRL") then
             remove_own_spots()
         elseif vise.input.is_down("SHIFT") then
@@ -7151,7 +7249,7 @@ vise.on_tick(function(dt: number)
     end
 
     -- Eating
-    if vise.input.just_pressed(KEY_EAT) or pad_combo(PAD_EAT) then
+    if not menu_input and (vise.input.just_pressed(KEY_EAT) or pad_combo(PAD_EAT)) then
         try_eat(ped)
     end
     update_action(ped)
@@ -7167,20 +7265,24 @@ vise.on_tick(function(dt: number)
     return_to_cooler()
 
     -- Controller: show the basket (unless a fish is waiting to be kept)
-    if catch == nil and pad_combo(PAD_BASKET) and not spear.take() then
+    if not menu_input and catch == nil and pad_combo(PAD_BASKET) and not spear.take() then
         if cooler and cooler.mode == "carried" then
             put_down_cooler(ped)
         else
             toggle_basket()
         end
     end
-    if vise.input.pad_is_down(PAD_HOLD) and vise.input.pad_is_down(PAD_SPOT) then
-        spot_hold += dt
-        if spot_hold >= PAD_SPOT_SECONDS then
-            spot_hold = -math.huge -- only again after letting go
-            add_own_spot(ped)
-        end
-    else
+    local shoulder = vise.input.pad_is_down(PAD_HOLD)
+    local up = vise.input.pad_is_down(PAD_SPOT)
+    if menu_input then
+        spot_hold = 0
+    elseif shoulder and up then
+        spot_hold = math.min(spot_hold + dt, PAD_SPOT_SECONDS)
+    elseif not shoulder and not up then
+        local open = spot_hold >= PAD_SPOT_SECONDS
+        spot_hold = 0
+        if open then add_own_spot(ped) end
+    elseif spot_hold < PAD_SPOT_SECONDS then
         spot_hold = 0
     end
 
