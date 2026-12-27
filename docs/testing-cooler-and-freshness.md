@@ -9,3 +9,7 @@
 7. On a copy of the save, reload with the original mod. Fish records are still readable and freshness metadata is ignored. The original mod can drop the extra metadata if it saves again, so keep a backup if you plan to alternate versions.
 
 The packaged mod is tested with the default native menus. Verify trunk restoration and prop placement in VODKA before release, since the offline simulations cannot test streamed props or vehicle handles.
+
+### Selling from the cooler
+
+Bring a cooler holding several saleable fish to a buyer. Choose **Sell from cooler**, then **Sell all**. Confirm that the entire saleable lot is paid for in one transaction and that the empty cooler remains available. Repeat with **Pick fish** to confirm that it opens the individual selector. Check that **Sell common only** is disabled when there are no eligible common fish.

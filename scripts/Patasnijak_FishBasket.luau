@@ -5297,6 +5297,7 @@ open_sell_menu = function(shop: Shop, before: string?)
 		title = shop.name,
 		body = fit((if before then before .. " · " else "")
 			.. tr("shop_body", raw_count, all_total, common_count, common_total, wallet_text())),
+		guarded = true,
 		options = {
 			tr("row_pick"),
 			tr("row_sell_all"),
