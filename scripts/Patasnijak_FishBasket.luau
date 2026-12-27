@@ -5231,6 +5231,7 @@ open_sell_menu = function(shop: Shop, before: string?)
 		title = shop.name,
 		body = fit((if before then before .. " · " else "")
 			.. tr("shop_body", raw_count, all_total, common_count, common_total, wallet_text())),
+		guarded = true,
 		options = {
 			tr("row_pick"),
 			tr("row_sell_all"),
@@ -6657,7 +6658,10 @@ do
 			end
 			return
 		end
-		if pending and not down[3] then finish("pick") end
+		if pending and not down[3] then
+			pending = false
+			if list.is_enabled(row) then finish("pick") end
+		end
 	end
 
 	function placement.update(dt: number): boolean
